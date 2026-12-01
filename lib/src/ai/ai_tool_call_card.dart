@@ -198,7 +198,7 @@ class _AiToolCallCardState extends State<AiToolCallCard>
                 decoration: BoxDecoration(
                   color: _hovered && _hasDetails
                       ? theme.surfaceHover
-                      : Colors.transparent,
+                      : theme.surfaceHover.withValues(alpha: 0.0),
                   borderRadius: _isExpanded
                       ? BorderRadius.vertical(
                           top: Radius.circular(theme.radiusMd - 1),
@@ -566,7 +566,7 @@ class _PayloadWellState extends State<_PayloadWell> {
                       decoration: BoxDecoration(
                         color: _hovered
                             ? theme.surfaceHover
-                            : Colors.transparent,
+                            : theme.surfaceHover.withValues(alpha: 0.0),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Row(

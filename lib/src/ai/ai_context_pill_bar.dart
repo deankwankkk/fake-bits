@@ -374,7 +374,9 @@ class _AddContextPillState extends State<_AddContextPill> {
               : const Duration(milliseconds: 135),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
           decoration: BoxDecoration(
-            color: _hovered ? theme.surfaceHover : Colors.transparent,
+            color: _hovered
+                ? theme.surfaceHover
+                : theme.surfaceHover.withValues(alpha: 0.0),
             borderRadius: theme.borderRadiusSm,
             border: Border.all(
               color: _hovered ? theme.borderStrong : theme.border,

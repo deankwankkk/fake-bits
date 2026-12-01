@@ -521,7 +521,7 @@ class _MultiSelectRowState<T> extends State<_MultiSelectRow<T>> {
           decoration: BoxDecoration(
             color: _hovered && !widget.option.disabled
                 ? theme.surfaceHover
-                : Colors.transparent,
+                : theme.surfaceHover.withValues(alpha: 0.0),
             borderRadius: BorderRadius.circular(theme.radiusSm),
           ),
           child: Row(
@@ -530,7 +530,9 @@ class _MultiSelectRowState<T> extends State<_MultiSelectRow<T>> {
                 width: 16,
                 height: 16,
                 decoration: BoxDecoration(
-                  color: widget.checked ? theme.primary : Colors.transparent,
+                  color: widget.checked
+                      ? theme.primary
+                      : theme.primary.withValues(alpha: 0.0),
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(
                     color: widget.checked ? theme.primary : theme.borderStrong,

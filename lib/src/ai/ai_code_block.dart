@@ -423,7 +423,9 @@ class _HeaderChipButtonState extends State<_HeaderChipButton> {
     final bg = widget.active
         ? (widget.activeColor ?? theme.primary)
             .withValues(alpha: theme.isDark ? 0.16 : 0.10)
-        : (_hovered ? theme.surfaceHover : Colors.transparent);
+        : (_hovered
+            ? theme.surfaceHover
+            : theme.surfaceHover.withValues(alpha: 0.0));
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -443,7 +445,9 @@ class _HeaderChipButtonState extends State<_HeaderChipButton> {
             border: Border.all(
               color: widget.active
                   ? (widget.activeColor ?? theme.primary).withValues(alpha: 0.35)
-                  : (_hovered ? theme.border : Colors.transparent),
+                  : (_hovered
+                      ? theme.border
+                      : theme.border.withValues(alpha: 0.0)),
             ),
           ),
           child: Row(

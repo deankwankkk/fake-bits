@@ -265,7 +265,7 @@ class _AiVoiceWaveformState extends State<AiVoiceWaveform>
                     borderRadius: BorderRadius.circular(theme.radiusMd),
                     border: Border.all(
                       color: _isLive
-                          ? Colors.transparent
+                          ? theme.border.withValues(alpha: 0.0)
                           : (_micHovered ? theme.borderStrong : theme.border),
                     ),
                   ),

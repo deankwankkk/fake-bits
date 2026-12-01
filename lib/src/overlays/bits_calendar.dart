@@ -1116,7 +1116,9 @@ class _PeriodCellState extends State<_PeriodCell> {
           duration: const Duration(milliseconds: 120),
           height: 44,
           decoration: BoxDecoration(
-            color: widget.isSelected ? theme.primary : Colors.transparent,
+            color: widget.isSelected
+                ? theme.primary
+                : theme.primary.withValues(alpha: 0.0),
             borderRadius: BorderRadius.circular(theme.radiusSm),
             border: Border.all(
               color: widget.isSelected

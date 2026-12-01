@@ -453,12 +453,12 @@ class _StepperButtonState extends State<_StepperButton> {
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     final bg = !widget.enabled
-        ? Colors.transparent
+        ? widget.accent.withValues(alpha: 0.0)
         : widget.isPrimary
             ? (_hovered
                 ? widget.accent.withValues(alpha: 0.9)
                 : widget.accent)
-            : Colors.transparent;
+            : widget.accent.withValues(alpha: 0.0);
 
     final fg = !widget.enabled
         ? theme.mutedForeground.withValues(alpha: 0.45)

@@ -1376,7 +1376,9 @@ class _ToolbarButtonState extends State<_ToolbarButton> {
     final theme = widget.theme;
     final bg = widget.selected
         ? theme.primary
-        : (_hovered && widget.enabled ? theme.surfaceHover : Colors.transparent);
+        : (_hovered && widget.enabled
+            ? theme.surfaceHover
+            : theme.surfaceHover.withValues(alpha: 0.0));
     final fg = widget.selected
         ? theme.primaryForeground
         : (widget.enabled

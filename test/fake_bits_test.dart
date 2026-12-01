@@ -691,4 +691,106 @@ void main() {
     expect(find.text('Fake'), findsOneWidget);
     expect(find.text('Bits'), findsOneWidget);
   });
+
+  testWidgets(
+      'BitsDataTable avoids hover bg on static rows and never flashes dark mid-hover',
+      (tester) async {
+    final lightTheme = BitsThemeData.light(preset: BitsColorPreset.vercel);
+
+    // 1. Static read-only table (onRowTap == null, selectable == false): no hover fill
+    await tester.pumpWidget(
+      BitsTheme(
+        data: lightTheme,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 480,
+                child: BitsDataTable<String>(
+                  rows: const ['Alpha', 'Beta'],
+                  columns: [
+                    BitsTableColumn<String>(
+                      id: 'name',
+                      label: 'Name',
+                      cellBuilder: (_, s) => Text(s),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+
+    await mouse.moveTo(tester.getCenter(find.text('Alpha')));
+    await tester.pump(const Duration(milliseconds: 55));
+
+    final staticRowContainer = tester.widget<AnimatedContainer>(
+      find
+          .ancestor(
+            of: find.text('Alpha'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    final staticBg = (staticRowContainer.decoration! as BoxDecoration).color!;
+    expect(staticBg.a, equals(0.0));
+
+    // 2. Interactive table: mid-transition color preserves light hover RGB (no black lerp flash)
+    await tester.pumpWidget(
+      BitsTheme(
+        data: lightTheme,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 480,
+                child: BitsDataTable<String>(
+                  rows: const ['Gamma'],
+                  onRowTap: (_) {},
+                  columns: [
+                    BitsTableColumn<String>(
+                      id: 'name',
+                      label: 'Name',
+                      cellBuilder: (_, s) => Text(s),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(find.text('Gamma')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 55));
+
+    final animatedBox = tester.widget<Container>(
+      find
+          .descendant(
+            of: find
+                .ancestor(
+                  of: find.text('Gamma'),
+                  matching: find.byType(AnimatedContainer),
+                )
+                .first,
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final midColor = (animatedBox.decoration! as BoxDecoration).color!;
+    // Target is light surfaceHover (#EAEAEA): RGB must stay bright (>= 0.85), never dipping dark
+    expect(midColor.r, greaterThan(0.85));
+    expect(midColor.g, greaterThan(0.85));
+    expect(midColor.b, greaterThan(0.85));
+  });
 }

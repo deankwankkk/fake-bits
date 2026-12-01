@@ -623,7 +623,7 @@ class _SelectOptionRow<T> extends StatelessWidget {
         ? theme.surfaceHover
         : selected
             ? theme.primary.withValues(alpha: theme.isDark ? 0.14 : 0.08)
-            : Colors.transparent;
+            : theme.surfaceHover.withValues(alpha: 0.0);
 
     return MouseRegion(
       cursor: option.disabled

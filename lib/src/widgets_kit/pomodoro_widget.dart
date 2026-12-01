@@ -325,7 +325,9 @@ class _ModeTabState extends State<_ModeTab> {
           decoration: BoxDecoration(
             color: widget.active
                 ? widget.theme.surface
-                : (_hovered ? widget.theme.surfaceHover : Colors.transparent),
+                : (_hovered
+                    ? widget.theme.surfaceHover
+                    : widget.theme.surfaceHover.withValues(alpha: 0.0)),
             borderRadius: BorderRadius.circular(
               math.max(2, widget.theme.radiusSm - 2),
             ),

@@ -464,12 +464,12 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
                             ? theme.primary.withValues(
                                 alpha: theme.isDark ? 0.18 : 0.12,
                               )
-                            : Colors.transparent,
+                            : theme.primary.withValues(alpha: 0.0),
                         borderRadius: BorderRadius.circular(theme.radiusSm),
                         border: Border.all(
                           color: isSelected
                               ? theme.primary.withValues(alpha: 0.45)
-                              : Colors.transparent,
+                              : theme.primary.withValues(alpha: 0.0),
                         ),
                       ),
                       child: Row(

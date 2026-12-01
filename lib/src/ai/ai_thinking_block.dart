@@ -129,7 +129,9 @@ class _AiThinkingBlockState extends State<AiThinkingBlock>
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: _hovered ? theme.surfaceHover : Colors.transparent,
+                  color: _hovered
+                      ? theme.surfaceHover
+                      : theme.surfaceHover.withValues(alpha: 0.0),
                   borderRadius: _isExpanded
                       ? BorderRadius.vertical(
                           top: Radius.circular(theme.radiusMd - 1),

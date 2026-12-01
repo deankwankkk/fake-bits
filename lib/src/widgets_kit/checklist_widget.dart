@@ -364,7 +364,9 @@ class _ChecklistRowState extends State<_ChecklistRow> {
                 height: 16,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: done ? theme.primary : Colors.transparent,
+                  color: done
+                      ? theme.primary
+                      : theme.primary.withValues(alpha: 0.0),
                   borderRadius: BorderRadius.circular(
                     theme.radiusSm.clamp(3.0, 5.0),
                   ),

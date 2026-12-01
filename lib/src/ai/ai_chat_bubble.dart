@@ -508,7 +508,9 @@ class _BubbleActionButtonState extends State<_BubbleActionButton> {
             vertical: 5,
           ),
           decoration: BoxDecoration(
-            color: _hovered ? theme.surfaceHover : Colors.transparent,
+            color: _hovered
+                ? theme.surfaceHover
+                : theme.surfaceHover.withValues(alpha: 0.0),
             borderRadius: BorderRadius.circular(theme.radiusSm),
           ),
           child: Row(

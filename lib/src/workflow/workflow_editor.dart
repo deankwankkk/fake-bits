@@ -3203,7 +3203,9 @@ class _ToolbarButtonState extends State<_ToolbarButton> {
       bg = theme.surfaceHover;
       fg = theme.foreground;
     } else {
-      bg = _hovered ? theme.surfaceHover : Colors.transparent;
+      bg = _hovered
+          ? theme.surfaceHover
+          : theme.surfaceHover.withValues(alpha: 0.0);
       fg = theme.foreground;
     }
 
@@ -3278,7 +3280,9 @@ class _ToolbarIconOnlyState extends State<_ToolbarIconOnly> {
             width: 26,
             height: 26,
             decoration: BoxDecoration(
-              color: _hovered ? theme.surfaceHover : Colors.transparent,
+              color: _hovered
+                  ? theme.surfaceHover
+                  : theme.surfaceHover.withValues(alpha: 0.0),
               borderRadius: theme.borderRadiusSm,
             ),
             child: Icon(

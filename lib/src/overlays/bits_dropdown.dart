@@ -202,7 +202,7 @@ class _BitsDropdownMenuState extends State<BitsDropdownMenu>
                                           : theme.foreground;
 
                                   final rowBg = !isActive || !isEnabled
-                                      ? Colors.transparent
+                                      ? theme.surfaceHover.withValues(alpha: 0.0)
                                       : item.destructive
                                           ? theme.destructive.withValues(
                                               alpha: 0.14,

@@ -433,7 +433,9 @@ class _TransportButtonState extends State<_TransportButton> {
         ? (_hovered
             ? widget.theme.primary.withValues(alpha: 0.88)
             : widget.theme.primary)
-        : (_hovered ? widget.theme.surfaceHover : Colors.transparent);
+        : (_hovered
+            ? widget.theme.surfaceHover
+            : widget.theme.surfaceHover.withValues(alpha: 0.0));
     final fg = widget.primary
         ? widget.theme.primaryForeground
         : (_hovered ? widget.theme.foreground : widget.theme.mutedForeground);
@@ -459,7 +461,7 @@ class _TransportButtonState extends State<_TransportButton> {
                   : Border.all(
                       color: _hovered
                           ? widget.theme.border
-                          : Colors.transparent,
+                          : widget.theme.border.withValues(alpha: 0.0),
                       width: 1,
                     ),
             ),

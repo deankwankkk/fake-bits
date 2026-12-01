@@ -544,7 +544,9 @@ class _ModelOptionTileState extends State<_ModelOptionTile> {
 
     final bg = widget.selected
         ? theme.primary.withValues(alpha: theme.isDark ? 0.14 : 0.08)
-        : (_hovered ? theme.surfaceHover : Colors.transparent);
+        : (_hovered
+            ? theme.surfaceHover
+            : theme.surfaceHover.withValues(alpha: 0.0));
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -565,7 +567,7 @@ class _ModelOptionTileState extends State<_ModelOptionTile> {
             border: Border.all(
               color: widget.selected
                   ? theme.primary.withValues(alpha: 0.35)
-                  : Colors.transparent,
+                  : theme.primary.withValues(alpha: 0.0),
             ),
           ),
           child: Row(

@@ -398,7 +398,9 @@ class _PageNumberButtonState extends State<_PageNumberButton> {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: widget.isActive ? theme.primary : Colors.transparent,
+            color: widget.isActive
+                ? theme.primary
+                : theme.primary.withValues(alpha: 0.0),
             borderRadius: BorderRadius.circular(theme.radiusSm),
             border: Border.all(
               color: widget.isActive

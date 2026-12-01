@@ -214,7 +214,7 @@ class _StatefulButtonState extends State<StatefulButton>
               border: Border.all(
                 color: showRing
                     ? activeBg.withValues(alpha: 0.72)
-                    : Colors.transparent,
+                    : activeBg.withValues(alpha: 0.0),
                 width: 2.0,
               ),
             ),

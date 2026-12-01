@@ -528,7 +528,7 @@ class _CapabilityPillState extends State<_CapabilityPill> {
       border = theme.borderStrong;
       fg = theme.foreground;
     } else {
-      bg = Colors.transparent;
+      bg = theme.surfaceHover.withValues(alpha: 0.0);
       border = theme.border;
       fg = theme.mutedForeground;
     }
@@ -774,7 +774,7 @@ class _SendStopButtonState extends State<_SendStopButton> {
                   borderRadius: BorderRadius.circular(theme.radiusSm + 2),
                   border: Border.all(
                     color: widget.canSend || widget.isStreaming
-                        ? Colors.transparent
+                        ? theme.border.withValues(alpha: 0.0)
                         : theme.border,
                   ),
                   boxShadow: pulseAlpha > 0

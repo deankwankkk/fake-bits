@@ -536,7 +536,9 @@ class _ModeButtonState extends State<_ModeButton> {
 
   @override
   Widget build(BuildContext context) {
-    final bg = widget.active ? widget.theme.surface : Colors.transparent;
+    final bg = widget.active
+        ? widget.theme.surface
+        : widget.theme.surface.withValues(alpha: 0.0);
     final fg = widget.active || _hovered
         ? widget.theme.foreground
         : widget.theme.mutedForeground;

@@ -50,6 +50,8 @@ class BitsDataTable<T> extends StatefulWidget {
     this.headerHeight = 42,
     this.rowHeight = 48,
     this.striped = false,
+    this.enableRowHover,
+    this.rowHoverColor,
     this.borderRadius,
     this.searchable = false,
     this.searchHint = 'Filter rows...',
@@ -71,6 +73,8 @@ class BitsDataTable<T> extends StatefulWidget {
   final double headerHeight;
   final double rowHeight;
   final bool striped;
+  final bool? enableRowHover;
+  final Color? rowHoverColor;
   final BorderRadius? borderRadius;
   final bool searchable;
   final String searchHint;
@@ -476,13 +480,21 @@ class _BitsDataTableState<T> extends State<BitsDataTable<T>> {
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
+    final hoverEnabled = widget.enableRowHover ??
+        (widget.rowHoverColor != null ||
+            widget.onRowTap != null ||
+            widget.selectable);
+    final hoverBg =
+        widget.rowHoverColor ?? theme.surfaceHover.withValues(alpha: 0.72);
+    final restingBg = (widget.striped && index.isOdd)
+        ? theme.secondary.withValues(alpha: 0.28)
+        : hoverBg.withValues(alpha: 0.0);
+
     final rowBg = isSelected
         ? theme.primary.withValues(alpha: theme.isDark ? 0.14 : 0.08)
-        : isHovered
-            ? theme.surfaceHover.withValues(alpha: 0.72)
-            : (widget.striped && index.isOdd)
-                ? theme.secondary.withValues(alpha: 0.28)
-                : Colors.transparent;
+        : (isHovered && hoverEnabled)
+            ? hoverBg
+            : restingBg;
 
     return MouseRegion(
       cursor: widget.onRowTap != null
@@ -643,7 +655,7 @@ class _TableCheckboxState extends State<_TableCheckbox> {
                 ? theme.primary
                 : _hovered && widget.enabled
                     ? theme.surfaceHover
-                    : Colors.transparent,
+                    : theme.surfaceHover.withValues(alpha: 0.0),
             borderRadius: BorderRadius.circular(5),
             border: Border.all(
               color: isActive

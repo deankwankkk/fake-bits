@@ -18,6 +18,7 @@ import 'demos/react_bits_flagships_demos.dart';
 import 'demos/text_demos.dart';
 import 'demos/widgets_demos.dart';
 import 'l10n/site_i18n.dart';
+import 'theme/site_palette.dart';
 import 'widgets/catalog_grid.dart';
 import 'widgets/customize_panel.dart';
 import 'widgets/home_landing.dart';
@@ -375,6 +376,7 @@ class _SiteShellState extends State<SiteShell> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final pal = SiteAccentPalette.of(theme);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
@@ -386,31 +388,36 @@ class _SiteShellState extends State<SiteShell> {
         autofocus: true,
         child: Scaffold(
           backgroundColor: theme.background,
-          body: Column(
-            children: [
-              _buildNavbar(theme),
-              Expanded(
-                child: switch (_route) {
-                  _SiteRoute.home => FakeBitsHomeView(
-                      demos: _allDemos,
-                      onOpenDoc: _openDoc,
-                      onOpenCatalog: () =>
-                          setState(() => _route = _SiteRoute.catalog),
-                      onOpenIcons: () =>
-                          setState(() => _route = _SiteRoute.icons),
-                      onToggleLocale: widget.onToggleLocale,
-                    ),
-                  _SiteRoute.catalog => AllComponentsCatalogView(
-                      demos: _allDemos,
-                      onSelectDemo: _openDoc,
-                    ),
-                  _SiteRoute.icons => FakeBitsIconsBrowserView(
-                      onOpenDocs: () => _openDoc('bits_icon'),
-                    ),
-                  _SiteRoute.docs => _buildDocsView(theme),
-                },
-              ),
-            ],
+          body: ClickSpark(
+            sparkColor: pal.primary,
+            sparkCount: 10,
+            sparkRadius: 24,
+            child: Column(
+              children: [
+                _buildNavbar(theme),
+                Expanded(
+                  child: switch (_route) {
+                    _SiteRoute.home => FakeBitsHomeView(
+                        demos: _allDemos,
+                        onOpenDoc: _openDoc,
+                        onOpenCatalog: () =>
+                            setState(() => _route = _SiteRoute.catalog),
+                        onOpenIcons: () =>
+                            setState(() => _route = _SiteRoute.icons),
+                        onToggleLocale: widget.onToggleLocale,
+                      ),
+                    _SiteRoute.catalog => AllComponentsCatalogView(
+                        demos: _allDemos,
+                        onSelectDemo: _openDoc,
+                      ),
+                    _SiteRoute.icons => FakeBitsIconsBrowserView(
+                        onOpenDocs: () => _openDoc('bits_icon'),
+                      ),
+                    _SiteRoute.docs => _buildDocsView(theme),
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -419,40 +426,45 @@ class _SiteShellState extends State<SiteShell> {
 
   Widget _buildNavbar(BitsThemeData theme) {
     final i18n = SiteI18n.of(context);
+    final pal = SiteAccentPalette.of(theme);
     final screenW = MediaQuery.sizeOf(context).width;
     final compactNav = screenW < 920;
-    return Container(
-      height: 56,
-      padding: EdgeInsets.symmetric(horizontal: compactNav ? 14 : 24),
-      decoration: BoxDecoration(
-        color: theme.background,
-        border: Border(bottom: BorderSide(color: theme.border)),
-      ),
-      child: Row(
-        children: [
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _route = _SiteRoute.home),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const FakeBitsLogo(size: 26),
-                  const SizedBox(width: 9),
-                  Text(
-                    'Fake Bits',
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.35,
-                      color: theme.foreground,
-                    ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          height: 56,
+          padding: EdgeInsets.symmetric(horizontal: compactNav ? 14 : 24),
+          color: theme.background,
+          child: Row(
+            children: [
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _route = _SiteRoute.home),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FakeBitsLogo(
+                        size: 26,
+                        accentStartColor: pal.primary,
+                        accentEndColor: pal.secondary,
+                      ),
+                      const SizedBox(width: 9),
+                      Text(
+                        'Fake Bits',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.35,
+                          color: theme.foreground,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
           SizedBox(width: compactNav ? 12 : 20),
           Expanded(
             child: SingleChildScrollView(
@@ -534,8 +546,24 @@ class _SiteShellState extends State<SiteShell> {
             tooltip: widget.isDark ? i18n.switchToLight : i18n.switchToDark,
             onPressed: widget.onToggleTheme,
           ),
-        ],
-      ),
+            ],
+          ),
+        ),
+        // Luminous theme-synced bottom hairline
+        Container(
+          height: 1,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                theme.border,
+                pal.primary.withValues(alpha: pal.isDark ? 0.55 : 0.40),
+                pal.secondary.withValues(alpha: pal.isDark ? 0.45 : 0.30),
+                theme.border,
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -589,19 +617,22 @@ class _SiteShellState extends State<SiteShell> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: GradientText(
                             demo.title,
-                            style: TextStyle(
+                            textAlign: TextAlign.start,
+                            colors: SiteAccentPalette.of(theme).headlineGradient,
+                            duration: const Duration(seconds: 8),
+                            style: const TextStyle(
                               fontSize: 30,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: -0.8,
-                              color: theme.foreground,
                             ),
                           ),
                         ),
                         BitsBadge(
                           label: demo.badge,
-                          variant: BitsBadgeVariant.outline,
+                          color: SiteAccentPalette.of(theme).primary,
+                          variant: BitsBadgeVariant.soft,
                         ),
                       ],
                     ),
@@ -697,6 +728,7 @@ class _SiteShellState extends State<SiteShell> {
                               : stageContent,
                         );
 
+                        final pal = SiteAccentPalette.of(theme);
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -706,18 +738,26 @@ class _SiteShellState extends State<SiteShell> {
                                 curve: Curves.easeOutCubic,
                                 width: _compactViewport ? 420 : double.infinity,
                                 height: demo.stageHeight,
-                                decoration: BoxDecoration(
-                                  color: stageBg,
+                                child: ElectricBorder(
+                                  style: ElectricBorderStyle.comet,
+                                  color: pal.primary,
+                                  secondaryColor: pal.secondary,
                                   borderRadius:
                                       BorderRadius.circular(theme.radiusLg),
-                                  border: Border.all(color: theme.border),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    (theme.radiusLg - 1)
-                                        .clamp(0, double.infinity),
+                                  backgroundColor: stageBg,
+                                  strokeWidth: 1.35,
+                                  glowBlur: pal.isDark ? 10 : 5,
+                                  padding: const EdgeInsets.all(1.5),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      (theme.radiusLg - 1.5)
+                                          .clamp(0, double.infinity),
+                                    ),
+                                    child: ColoredBox(
+                                      color: stageBg,
+                                      child: wrappedStage,
+                                    ),
                                   ),
-                                  child: wrappedStage,
                                 ),
                               ),
                             ),
@@ -1174,6 +1214,8 @@ class _NavLinkState extends State<_NavLink> {
   @override
   Widget build(BuildContext context) {
     final t = BitsTheme.of(context);
+    final pal = SiteAccentPalette.of(t);
+    final activeBg = pal.primary.withValues(alpha: pal.isDark ? 0.16 : 0.11);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -1181,14 +1223,28 @@ class _NavLinkState extends State<_NavLink> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        child: Text(
-          widget.label,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: widget.active ? FontWeight.w600 : FontWeight.w400,
-            color: widget.active || _hovered
-                ? t.foreground
-                : t.mutedForeground,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: widget.active ? activeBg : activeBg.withValues(alpha: 0.0),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: widget.active
+                  ? pal.primary.withValues(alpha: 0.45)
+                  : pal.primary.withValues(alpha: 0.0),
+            ),
+          ),
+          child: Text(
+            widget.label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: widget.active ? FontWeight.w600 : FontWeight.w400,
+              color: widget.active
+                  ? (pal.isDark ? Colors.white : pal.primary)
+                  : _hovered
+                      ? t.foreground
+                      : t.mutedForeground,
+            ),
           ),
         ),
       ),
@@ -1402,6 +1458,7 @@ class _DocsSidebarItemState extends State<_DocsSidebarItem> {
   @override
   Widget build(BuildContext context) {
     final t = BitsTheme.of(context);
+    final pal = SiteAccentPalette.of(t);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -1410,27 +1467,50 @@ class _DocsSidebarItemState extends State<_DocsSidebarItem> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 1),
+          margin: const EdgeInsets.only(bottom: 1.5),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
           decoration: BoxDecoration(
             color: widget.selected
-                ? t.foreground.withValues(alpha: t.isDark ? 0.08 : 0.06)
-                : Colors.transparent,
+                ? pal.primary.withValues(alpha: pal.isDark ? 0.14 : 0.10)
+                : pal.primary.withValues(alpha: 0.0),
             borderRadius: BorderRadius.circular(t.radiusSm),
-          ),
-          child: Text(
-            widget.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400,
+            border: Border.all(
               color: widget.selected
-                  ? t.foreground
-                  : _hovered
-                      ? t.foreground.withValues(alpha: 0.88)
-                      : t.mutedForeground,
+                  ? pal.primary.withValues(alpha: 0.35)
+                  : pal.primary.withValues(alpha: 0.0),
             ),
+          ),
+          child: Row(
+            children: [
+              if (widget.selected) ...[
+                Container(
+                  width: 3,
+                  height: 13,
+                  margin: const EdgeInsets.only(right: 7),
+                  decoration: BoxDecoration(
+                    color: pal.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+              Expanded(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight:
+                        widget.selected ? FontWeight.w600 : FontWeight.w400,
+                    color: widget.selected
+                        ? (pal.isDark ? Colors.white : pal.primary)
+                        : _hovered
+                            ? t.foreground.withValues(alpha: 0.9)
+                            : t.mutedForeground,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

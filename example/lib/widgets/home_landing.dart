@@ -3,20 +3,14 @@ import 'package:flutter/material.dart';
 
 import '../demos/demo_entry.dart';
 import '../l10n/site_i18n.dart';
+import '../theme/site_palette.dart';
 
-/// High-impact, 100% dogfooded showcase landing page for **Fake Bits**.
+/// High-impact, 100% dogfooded, theme-reactive showcase landing page for
+/// **Fake Bits**.
 ///
-/// Almost every visual surface, background, headline, button, metric, card,
-/// marquee, icon, and interactive micro-widget on this page is powered
-/// directly by `fake_bits`'s own real components:
-/// `ClickSpark`, `AuroraBackground`, `AceternityBackgroundBeams`, `SparklesCore`,
-/// `BitsStarBorder`, `ShinyText`, `GradientText`, `FlipWords`, `Magnet`,
-/// `MovingBorderButton`, `CountUp`, `ElectricBorder`, `SpotlightCard`,
-/// `HoloCard`, `GlareCard`, `EvervaultCard`, `InfiniteMovingCards`,
-/// `BitsIcon`, `SquishSwitch`, `SpringCheck`, `PulseHeart`, `PeekRating`,
-/// `CometDial`, `HoldButton`, `SplitFlapText`, `AiPromptComposer`,
-/// `AiThinkingBlock`, `BitsInfiniteCanvas`, `BitsWorkflowEditor`, `AiCodeBlock`,
-/// and `FakeBitsWordmark`.
+/// Every shader, spotlight, curved beam, sparkle particle, electric border,
+/// moving border button, 3D foil card, icon, and metric reacts live to BOTH
+/// Light/Dark mode and all 5 [BitsColorPreset] design languages.
 class FakeBitsHomeView extends StatefulWidget {
   const FakeBitsHomeView({
     super.key,
@@ -59,253 +53,288 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
     final i18n = SiteI18n.of(context);
-    final isDark = theme.isDark;
+    final pal = SiteAccentPalette.of(theme);
 
-    return ClickSpark(
-      sparkColor: isDark ? const Color(0xFF2DD4BF) : const Color(0xFF08A88A),
-      sparkCount: 10,
-      sparkRadius: 26,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── 1. Cinematic Full-Bleed Hero Theater ────────────────────────
-            _buildHeroTheater(theme, i18n),
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── 1. Cinematic Theme-Reactive Full-Bleed Hero Theater ───────────
+          _buildHeroTheater(theme, i18n, pal),
 
-            // ── Main Content Container ──────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1140),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 36),
+          // ── Main Content Container ────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1140),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 36),
 
-                      // ── 2. Live CountUp Telemetry Bar ─────────────────────
-                      _buildMetricsBar(theme, i18n),
+                    // ── 2. Live CountUp Telemetry Bar ───────────────────────
+                    _buildMetricsBar(theme, i18n, pal),
 
-                      const SizedBox(height: 64),
+                    const SizedBox(height: 68),
 
-                      // ── 3. ElectricBorder Interactive Command Theater ─────
-                      _SectionHeader(
-                        eyebrow: i18n.pick(
-                          'INTERACTIVE SANDBOX',
-                          '实时交互剧场',
-                        ),
-                        title: i18n.pick(
-                          'Every primitive, alive on stage.',
-                          '不只是静态截图，一切即刻可玩。',
-                        ),
-                        subtitle: i18n.pick(
-                          'Drag canvas cards, run DAG workflows, compose AI prompts, or switch real-time GPU fragment shaders — powered natively by Fake Bits.',
-                          '拖拽无限画布卡片、运行节点工作流、体验 AI 提示词工作台或实时切换原生 GPU 着色器——全部由 Fake Bits 组件直接驱动。',
-                        ),
+                    // ── 3. ElectricBorder Interactive Command Theater ───────
+                    _SectionHeader(
+                      eyebrow: i18n.pick(
+                        'INTERACTIVE SANDBOX',
+                        '实时交互剧场',
                       ),
-                      const SizedBox(height: 24),
-                      _GrandInteractiveStage(
-                        activeIndex: _stageIndex,
-                        onSelect: (i) => setState(() => _stageIndex = i),
-                        onOpenDoc: widget.onOpenDoc,
+                      title: i18n.pick(
+                        'Every primitive, alive on stage.',
+                        '不只是静态截图，一切即刻可玩。',
                       ),
-
-                      const SizedBox(height: 84),
-
-                      // ── 4. Live Bento Showcase: Icons + Micro-Physics ─────
-                      _SectionHeader(
-                        eyebrow: i18n.pick(
-                          'SIGNATURE BENTO',
-                          '核心能力矩阵',
-                        ),
-                        title: i18n.pick(
-                          'Animated dual-tone icons & tactile physics.',
-                          '双色动效图标与 120Hz 物理触感微交互。',
-                        ),
-                        subtitle: i18n.pick(
-                          'Hover any Lordicon-style vector icon or interact directly with spring switches, dials, and mechanical split-flaps below.',
-                          '悬停任意 Lordicon 风格双色矢量图标，或直接拨动下方的弹性开关、旋钮、机械翻牌与心跳按钮。',
-                        ),
+                      subtitle: i18n.pick(
+                        'Drag canvas cards, run DAG workflows, compose AI prompts, or switch real-time GPU fragment shaders — powered natively by Fake Bits.',
+                        '拖拽无限画布卡片、运行节点工作流、体验 AI 提示词工作台或实时切换原生 GPU 着色器——全部由 Fake Bits 组件直接驱动。',
                       ),
-                      const SizedBox(height: 24),
-                      _buildIconsAndMicroBento(theme, i18n),
+                      accentColor: pal.primary,
+                    ),
+                    const SizedBox(height: 24),
+                    _GrandInteractiveStage(
+                      activeIndex: _stageIndex,
+                      onSelect: (i) => setState(() => _stageIndex = i),
+                      onOpenDoc: widget.onOpenDoc,
+                    ),
 
-                      const SizedBox(height: 84),
+                    const SizedBox(height: 84),
 
-                      // ── 5. Spatial 3D & Optical Foil Cards Trio ───────────
-                      _SectionHeader(
-                        eyebrow: i18n.pick(
-                          '3D & OPTICAL SHADERS',
-                          '3D 空间与光学镀膜卡片',
-                        ),
-                        title: i18n.pick(
-                          'Holographic foil, specular glare & cipher matrices.',
-                          '全息光箔、镜面高光与加密字符矩阵。',
-                        ),
-                        subtitle: i18n.pick(
-                          'Move your cursor across each card to feel 3D spring tilt, real-time GLSL diffraction, and radial cursor-masked typography.',
-                          '移动鼠标划过下方卡片，实时感受 GLSL 全息衍射光箔、Linear 镜面反光与光标追踪加密矩阵。',
-                        ),
+                    // ── 4. Live Bento Showcase: Icons + Micro-Physics ───────
+                    _SectionHeader(
+                      eyebrow: i18n.pick(
+                        'SIGNATURE BENTO',
+                        '核心能力矩阵',
                       ),
-                      const SizedBox(height: 24),
-                      _buildSpatialCardsRow(theme, i18n),
-
-                      const SizedBox(height: 84),
-
-                      // ── 6. Infinite Moving Component Marquee ──────────────
-                      _SectionHeader(
-                        eyebrow: i18n.pick(
-                          'COMPONENT STREAM',
-                          '组件矩阵长廊',
-                        ),
-                        title: i18n.pick(
-                          '150+ ready-to-ship primitives.',
-                          '150+ 开箱即用的高质感交互原语。',
-                        ),
-                        subtitle: i18n.pick(
-                          'Hover to pause the stream, or click any card to jump directly into its live Customize playground.',
-                          '悬停即可暂停浏览，点击任意卡片直接进入实时调参文档页。',
-                        ),
+                      title: i18n.pick(
+                        'Animated dual-tone icons & tactile physics.',
+                        '双色动效图标与 120Hz 物理触感微交互。',
                       ),
-                      const SizedBox(height: 20),
-                      _buildInfiniteMarquee(theme, i18n),
+                      subtitle: i18n.pick(
+                        'Hover any Lordicon-style vector icon or interact directly with spring switches, dials, and mechanical split-flaps below.',
+                        '悬停任意 Lordicon 风格双色矢量图标，或直接拨动下方的弹性开关、旋钮、机械翻牌与心跳按钮。',
+                      ),
+                      accentColor: pal.primary,
+                    ),
+                    const SizedBox(height: 24),
+                    _buildIconsAndMicroBento(theme, i18n, pal),
 
-                      const SizedBox(height: 84),
+                    const SizedBox(height: 84),
 
-                      // ── 7. Category Index with SpotlightCard Tiles ────────
-                      _buildCategoryIndex(theme, i18n),
+                    // ── 5. Spatial 3D & Optical Foil Cards Trio ─────────────
+                    _SectionHeader(
+                      eyebrow: i18n.pick(
+                        '3D & OPTICAL SHADERS',
+                        '3D 空间与光学镀膜卡片',
+                      ),
+                      title: i18n.pick(
+                        'Holographic foil, specular glare & cipher matrices.',
+                        '全息光箔、镜面高光与加密字符矩阵。',
+                      ),
+                      subtitle: i18n.pick(
+                        'Move your cursor across each card to feel 3D spring tilt, real-time GLSL diffraction, and radial cursor-masked typography.',
+                        '移动鼠标划过下方卡片，实时感受 GLSL 全息衍射光箔、Linear 镜面反光与光标追踪加密矩阵。',
+                      ),
+                      accentColor: pal.primary,
+                    ),
+                    const SizedBox(height: 24),
+                    _buildSpatialCardsRow(theme, i18n, pal),
 
-                      const SizedBox(height: 84),
+                    const SizedBox(height: 84),
 
-                      // ── 8. Dramatic Install & CTA Banner ──────────────────
-                      _buildBottomCtaBanner(theme, i18n),
+                    // ── 6. Infinite Moving Component Marquee ────────────────
+                    _SectionHeader(
+                      eyebrow: i18n.pick(
+                        'COMPONENT STREAM',
+                        '组件矩阵长廊',
+                      ),
+                      title: i18n.pick(
+                        '150+ ready-to-ship primitives.',
+                        '150+ 开箱即用的高质感交互原语。',
+                      ),
+                      subtitle: i18n.pick(
+                        'Hover to pause the stream, or click any card to jump directly into its live Customize playground.',
+                        '悬停即可暂停浏览，点击任意卡片直接进入实时调参文档页。',
+                      ),
+                      accentColor: pal.primary,
+                    ),
+                    const SizedBox(height: 20),
+                    _buildInfiniteMarquee(theme, i18n, pal),
 
-                      const SizedBox(height: 56),
+                    const SizedBox(height: 84),
 
-                      // ── 9. Footer ─────────────────────────────────────────
-                      const BitsDivider(),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 28),
-                        child: Row(
-                          children: [
-                            const FakeBitsWordmark(
-                              logoSize: 24,
-                              fontSize: 14,
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Text(
-                                i18n.footerTagline,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: theme.mutedForeground,
-                                ),
+                    // ── 7. Category Index with SpotlightCard Tiles ──────────
+                    _buildCategoryIndex(theme, i18n, pal),
+
+                    const SizedBox(height: 84),
+
+                    // ── 8. Dramatic Install & CTA Banner ────────────────────
+                    _buildBottomCtaBanner(theme, i18n, pal),
+
+                    const SizedBox(height: 56),
+
+                    // ── 9. Footer ───────────────────────────────────────────
+                    const BitsDivider(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Row(
+                        children: [
+                          FakeBitsLogo(
+                            size: 24,
+                            accentStartColor: pal.primary,
+                            accentEndColor: pal.secondary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              i18n.footerTagline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: theme.mutedForeground,
                               ),
                             ),
-                            BitsButton(
-                              label: i18n.navComponents,
-                              size: BitsButtonSize.sm,
-                              variant: BitsButtonVariant.ghost,
-                              onPressed: widget.onOpenCatalog,
-                            ),
-                            const SizedBox(width: 4),
-                            BitsButton(
-                              label: i18n.navIcons,
-                              size: BitsButtonSize.sm,
-                              variant: BitsButtonVariant.ghost,
-                              onPressed: widget.onOpenIcons,
-                            ),
-                            const SizedBox(width: 4),
-                            BitsButton(
-                              label: i18n.isZh ? 'EN' : '中文',
-                              size: BitsButtonSize.sm,
-                              variant: BitsButtonVariant.ghost,
-                              onPressed: widget.onToggleLocale,
-                            ),
-                          ],
-                        ),
+                          ),
+                          BitsButton(
+                            label: i18n.navComponents,
+                            size: BitsButtonSize.sm,
+                            variant: BitsButtonVariant.ghost,
+                            onPressed: widget.onOpenCatalog,
+                          ),
+                          const SizedBox(width: 4),
+                          BitsButton(
+                            label: i18n.navIcons,
+                            size: BitsButtonSize.sm,
+                            variant: BitsButtonVariant.ghost,
+                            onPressed: widget.onOpenIcons,
+                          ),
+                          const SizedBox(width: 4),
+                          BitsButton(
+                            label: i18n.isZh ? 'EN' : '中文',
+                            size: BitsButtonSize.sm,
+                            variant: BitsButtonVariant.ghost,
+                            onPressed: widget.onToggleLocale,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  // ── Section 1: Cinematic Full-Bleed Hero Theater ──────────────────────────
-  Widget _buildHeroTheater(BitsThemeData theme, SiteI18n i18n) {
-    final isDark = theme.isDark;
-    final heroBg = isDark ? const Color(0xFF050609) : const Color(0xFF090B12);
+  // ── Section 1: Theme-Reactive Cinematic Full-Bleed Hero Theater ───────────
+  Widget _buildHeroTheater(
+    BitsThemeData theme,
+    SiteI18n i18n,
+    SiteAccentPalette pal,
+  ) {
+    final isDark = pal.isDark;
+    final subColor = theme.mutedForeground;
 
     return ClipRect(
       child: Container(
-        constraints: const BoxConstraints(minHeight: 590),
+        constraints: const BoxConstraints(minHeight: 610),
         decoration: BoxDecoration(
-          color: heroBg,
-          border: Border(bottom: BorderSide(color: theme.border)),
+          color: pal.heroBase,
+          border: Border(
+            bottom: BorderSide(
+              color: pal.primary.withValues(alpha: isDark ? 0.25 : 0.18),
+            ),
+          ),
         ),
         child: Stack(
           children: [
-            // Layer 1: Real-time GLSL Aurora GPU Shader
-            const Positioned.fill(
-              child: RepaintBoundary(
-                child: AuroraBackground(
-                  backgroundColor: Color(0xFF050609),
-                  colorStops: [
-                    Color(0xFF10B981),
-                    Color(0xFF06B6D4),
-                    Color(0xFF6366F1),
-                  ],
-                  amplitude: 1.15,
-                  blend: 0.62,
-                  speed: 0.85,
-                  height: 0.65,
-                  brightness: 0.92,
+            // Layer 1: Dark uses full GLSL Aurora; Light uses luminous prism wash
+            if (isDark)
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: AuroraBackground(
+                    backgroundColor: pal.heroBase,
+                    colorStops: pal.auroraStops,
+                    amplitude: 1.25,
+                    blend: 0.65,
+                    speed: 0.9,
+                    height: 0.68,
+                    brightness: 0.95,
+                  ),
+                ),
+              )
+            else
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0.0, -0.85),
+                        radius: 1.35,
+                        colors: [
+                          pal.primary.withValues(alpha: 0.22),
+                          pal.secondary.withValues(alpha: 0.12),
+                          pal.tertiary.withValues(alpha: 0.06),
+                          pal.heroBase.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
 
-            // Layer 2: Curved Aceternity Multi-Bezier Animated Beams
-            const Positioned.fill(
-              child: RepaintBoundary(
-                child: IgnorePointer(
-                  child: AceternityBackgroundBeams(
-                    beamCount: 14,
-                    speed: 0.9,
-                    trackOpacity: 0.14,
-                    strokeWidth: 1.1,
+            // Layer 2: Volumetric Dual-Beam Aceternity Spotlight
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: AceternitySpotlight(
+                    dualBeam: true,
+                    fillColor: pal.primary,
+                    secondaryColor: pal.secondary,
                     backgroundColor: Colors.transparent,
-                    beamColors: [
-                      Color(0xFF2DD4BF),
-                      Color(0xFF38BDF8),
-                      Color(0xFF818CF8),
-                    ],
+                    intensity: isDark ? 0.34 : 0.15,
                   ),
                 ),
               ),
             ),
 
-            // Layer 3: Drifting Twinkling Starfield with Hover Repulsion
-            const Positioned.fill(
+            // Layer 3: Curved Aceternity Multi-Bezier Animated Beams
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: AceternityBackgroundBeams(
+                    beamCount: 16,
+                    speed: 0.95,
+                    trackOpacity: isDark ? 0.15 : 0.10,
+                    strokeWidth: 1.15,
+                    backgroundColor: Colors.transparent,
+                    beamColors: pal.beamColors,
+                  ),
+                ),
+              ),
+            ),
+
+            // Layer 4: Drifting Twinkling Starfield with Hover Repulsion
+            Positioned.fill(
               child: RepaintBoundary(
                 child: SparklesCore(
-                  particleDensity: 44,
+                  particleDensity: 46,
                   minSize: 0.7,
-                  maxSize: 2.1,
-                  speed: 0.85,
-                  particleColor: Color(0xFFD1FAE5),
+                  maxSize: 2.2,
+                  speed: 0.9,
+                  particleColor: pal.sparkleColor,
                   backgroundColor: Colors.transparent,
                 ),
               ),
             ),
 
-            // Layer 4: Subtle radial vignette for razor-sharp typography legibility
+            // Layer 5: Edge blend into page background so transition is seamless
             Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -313,12 +342,12 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      stops: const [0.0, 0.45, 0.88, 1.0],
+                      stops: const [0.0, 0.52, 0.90, 1.0],
                       colors: [
-                        heroBg.withValues(alpha: 0.12),
-                        heroBg.withValues(alpha: 0.35),
-                        heroBg.withValues(alpha: 0.85),
-                        heroBg,
+                        pal.heroBase.withValues(alpha: 0.05),
+                        pal.heroBase.withValues(alpha: isDark ? 0.28 : 0.12),
+                        theme.background.withValues(alpha: 0.85),
+                        theme.background,
                       ],
                     ),
                   ),
@@ -326,23 +355,23 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
               ),
             ),
 
-            // Layer 5: Foreground Monumental Editorial Hero Content
+            // Layer 6: Monumental Hero Content + Interactive 3D Floating Strip
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 980),
+                constraints: const BoxConstraints(maxWidth: 1060),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 76, 28, 72),
+                  padding: const EdgeInsets.fromLTRB(28, 72, 28, 60),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // StarBorder + Animated Sparkles Icon + ShinyText Badge
                       BitsStarBorder(
-                        color: const Color(0xFF2DD4BF),
-                        backgroundColor: const Color(0xCC0D1017),
+                        color: pal.primary,
+                        backgroundColor: pal.badgeSurface,
                         borderRadius: BorderRadius.circular(999),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
+                          horizontal: 15,
+                          vertical: 6.5,
                         ),
                         onTap: widget.onOpenIcons,
                         child: Row(
@@ -352,8 +381,8 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                               BitsIcons.sparkles,
                               size: 16,
                               style: BitsIconStyle.wiredOutline,
-                              primaryColor: const Color(0xFFFAFAFA),
-                              secondaryColor: const Color(0xFF2DD4BF),
+                              primaryColor: theme.foreground,
+                              secondaryColor: pal.primary,
                               trigger: BitsIconTrigger.loop,
                               delay: const Duration(milliseconds: 1200),
                             ),
@@ -364,42 +393,39 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                                   'v0.1 · ${widget.demos.length} Components · 60 Animated Icons · 9 GLSL Shaders',
                                   'v0.1 · ${widget.demos.length} 个组件 · 60 个动效图标 · 9 个 GPU 着色器',
                                 ),
-                                baseColor: const Color(0xFFD4D4D8),
-                                shineColor: Colors.white,
+                                baseColor: isDark
+                                    ? const Color(0xFFD4D4D8)
+                                    : const Color(0xFF3F3F46),
+                                shineColor: isDark ? Colors.white : pal.primary,
                                 style: const TextStyle(
                                   fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 28),
 
-                      // Headline Line 1: Crisp Gradient Display Title
+                      // Monumental Gradient Headline
                       GradientText(
                         i18n.pick(
                           'Build Interfaces That Feel Alive',
                           '让每一次交互，都充满电影级生命力',
                         ),
-                        colors: const [
-                          Color(0xFFFFFFFF),
-                          Color(0xFFE4E4E7),
-                          Color(0xFF99F6E4),
-                          Color(0xFFFFFFFF),
-                        ],
-                        duration: const Duration(seconds: 7),
+                        colors: pal.headlineGradient,
+                        duration: const Duration(seconds: 6),
                         style: TextStyle(
-                          fontSize: i18n.isZh ? 48 : 58,
+                          fontSize: i18n.isZh ? 50 : 60,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: i18n.isZh ? -1.2 : -2.2,
-                          height: 1.12,
+                          letterSpacing: i18n.isZh ? -1.4 : -2.4,
+                          height: 1.10,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
 
-                      // Headline Line 2: Kinetic FlipWords Showcase
+                      // Kinetic FlipWords Sub-Headline
                       Wrap(
                         alignment: WrapAlignment.center,
                         crossAxisAlignment: WrapCrossAlignment.center,
@@ -409,10 +435,10 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                           Text(
                             i18n.pick('Engineered with', '原生内置'),
                             style: TextStyle(
-                              fontSize: i18n.isZh ? 24 : 26,
+                              fontSize: i18n.isZh ? 23 : 26,
                               fontWeight: FontWeight.w500,
                               letterSpacing: -0.5,
-                              color: const Color(0xFFA1A1AA),
+                              color: subColor,
                             ),
                           ),
                           FlipWords(
@@ -429,32 +455,32 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                                     '60 Animated Icons',
                                     'AI & Infinite Canvas',
                                   ],
-                            accentColor: const Color(0xFF2DD4BF),
+                            accentColor: pal.primary,
                             style: TextStyle(
-                              fontSize: i18n.isZh ? 26 : 28,
-                              fontWeight: FontWeight.w700,
+                              fontSize: i18n.isZh ? 25 : 28,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: -0.6,
-                              color: const Color(0xFF2DD4BF),
+                              color: pal.primary,
                             ),
                           ),
                         ],
                       ),
 
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 20),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 620),
                         child: Text(
                           i18n.heroSubtitle,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             height: 1.65,
-                            color: Color(0xFFA1A1AA),
+                            color: subColor,
                           ),
                         ),
                       ),
 
-                      const SizedBox(height: 36),
+                      const SizedBox(height: 34),
 
                       // Magnetic + Orbiting MovingBorderButton CTAs
                       Wrap(
@@ -468,10 +494,13 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                             magnetStrength: 4.0,
                             child: MovingBorderButton(
                               onPressed: () => widget.onOpenDoc('split_text'),
-                              glowColor: const Color(0xFF06B6D4),
-                              secondaryGlowColor: const Color(0xFF10B981),
-                              backgroundColor: const Color(0xFF0D1117),
-                              borderTrackColor: const Color(0x33FFFFFF),
+                              glowColor: pal.secondary,
+                              secondaryGlowColor: pal.primary,
+                              backgroundColor: isDark
+                                  ? const Color(0xFF0D1117)
+                                  : theme.foreground,
+                              borderTrackColor:
+                                  pal.primary.withValues(alpha: 0.35),
                               borderRadius: 12,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 22,
@@ -482,17 +511,19 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                                 children: [
                                   Text(
                                     i18n.ctaBrowse,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.white,
+                                      color: isDark
+                                          ? Colors.white
+                                          : theme.background,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Icon(
+                                  Icon(
                                     Icons.arrow_forward_rounded,
                                     size: 16,
-                                    color: Color(0xFF2DD4BF),
+                                    color: pal.primary,
                                   ),
                                 ],
                               ),
@@ -503,11 +534,12 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                             magnetStrength: 4.5,
                             child: _HeroGlassButton(
                               label: i18n.ctaIndex,
+                              palette: pal,
                               leading: BitsIcon(
                                 BitsIcons.grid,
                                 size: 17,
-                                primaryColor: Colors.white,
-                                secondaryColor: const Color(0xFF38BDF8),
+                                primaryColor: theme.foreground,
+                                secondaryColor: pal.secondary,
                                 trigger: BitsIconTrigger.hover,
                               ),
                               onTap: widget.onOpenCatalog,
@@ -518,15 +550,48 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                             magnetStrength: 4.5,
                             child: _HeroGlassButton(
                               label: i18n.ctaIcons,
+                              palette: pal,
                               leading: BitsIcon(
                                 BitsIcons.rocket,
                                 size: 17,
-                                primaryColor: Colors.white,
-                                secondaryColor: const Color(0xFF2DD4BF),
+                                primaryColor: theme.foreground,
+                                secondaryColor: pal.primary,
                                 trigger: BitsIconTrigger.hover,
                               ),
                               onTap: widget.onOpenIcons,
                             ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 44),
+
+                      // Interactive Above-The-Fold Highlight Pills
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          _HeroFeatureChip(
+                            icon: BitsIcons.flame,
+                            title: i18n.pick('9 GLSL Shaders', '9 个 GPU 着色器'),
+                            subtitle: 'Metal · Vulkan · WASM',
+                            palette: pal,
+                            onTap: () => widget.onOpenDoc('aurora'),
+                          ),
+                          _HeroFeatureChip(
+                            icon: BitsIcons.bell,
+                            title: i18n.pick('60 Animated Icons', '60 个动效图标'),
+                            subtitle: 'Wired · System · 7 Triggers',
+                            palette: pal,
+                            onTap: widget.onOpenIcons,
+                          ),
+                          _HeroFeatureChip(
+                            icon: BitsIcons.workflow,
+                            title: i18n.pick('AI & Workflows', 'AI · 画布 · 工作流'),
+                            subtitle: 'DAG · Minimap · Prompts',
+                            palette: pal,
+                            onTap: () => widget.onOpenDoc('workflow_editor'),
                           ),
                         ],
                       ),
@@ -542,7 +607,11 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
   }
 
   // ── Section 2: CountUp Telemetry Strip ────────────────────────────────────
-  Widget _buildMetricsBar(BitsThemeData theme, SiteI18n i18n) {
+  Widget _buildMetricsBar(
+    BitsThemeData theme,
+    SiteI18n i18n,
+    SiteAccentPalette pal,
+  ) {
     final metrics = [
       (widget.demos.length.toDouble(), '+', i18n.statComponents, BitsIcons.layers),
       (BitsIcons.all.length.toDouble(), '', i18n.pick('Animated Icons', '双色动效图标'), BitsIcons.sparkles),
@@ -555,9 +624,9 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
       borderRadius: BorderRadius.circular(18),
       backgroundColor: theme.surface,
       borderColor: theme.border,
-      spotlightColor: const Color(0xFF10B981),
-      spotlightOpacity: theme.isDark ? 0.16 : 0.10,
-      borderGlowOpacity: 0.45,
+      spotlightColor: pal.primary,
+      spotlightOpacity: pal.isDark ? 0.18 : 0.12,
+      borderGlowOpacity: 0.55,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 600;
@@ -575,6 +644,7 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                       suffix: m.$2,
                       label: m.$3,
                       icon: m.$4,
+                      accentColor: pal.primary,
                     ),
                   ),
               ],
@@ -589,6 +659,7 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                     suffix: metrics[i].$2,
                     label: metrics[i].$3,
                     icon: metrics[i].$4,
+                    accentColor: pal.primary,
                   ),
                 ),
                 if (i < metrics.length - 1)
@@ -602,7 +673,11 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
   }
 
   // ── Section 4: Live Icons + Micro-Physics Bento Grid ──────────────────────
-  Widget _buildIconsAndMicroBento(BitsThemeData theme, SiteI18n i18n) {
+  Widget _buildIconsAndMicroBento(
+    BitsThemeData theme,
+    SiteI18n i18n,
+    SiteAccentPalette pal,
+  ) {
     final spotlightIcons = [
       BitsIcons.bell,
       BitsIcons.rocket,
@@ -623,8 +698,8 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
       borderRadius: BorderRadius.circular(20),
       backgroundColor: theme.surface,
       borderColor: theme.border,
-      spotlightColor: const Color(0xFF08A88A),
-      spotlightOpacity: theme.isDark ? 0.18 : 0.10,
+      spotlightColor: pal.primary,
+      spotlightOpacity: pal.isDark ? 0.20 : 0.12,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -694,9 +769,8 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                                 ? BitsIconStyle.wiredGradient
                                 : BitsIconStyle.wiredOutline,
                             trigger: BitsIconTrigger.hover,
-                            secondaryColor: i % 2 == 0
-                                ? const Color(0xFF08A88A)
-                                : const Color(0xFF06B6D4),
+                            secondaryColor:
+                                i % 2 == 0 ? pal.primary : pal.secondary,
                           ),
                           const SizedBox(height: 5),
                           Text(
@@ -726,8 +800,8 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
       borderRadius: BorderRadius.circular(20),
       backgroundColor: theme.surface,
       borderColor: theme.border,
-      spotlightColor: const Color(0xFF6366F1),
-      spotlightOpacity: theme.isDark ? 0.18 : 0.10,
+      spotlightColor: pal.secondary,
+      spotlightOpacity: pal.isDark ? 0.20 : 0.12,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -770,7 +844,6 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
             ],
           ),
           const SizedBox(height: 20),
-          // Mechanical SplitFlapText board (click to cycle!)
           MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
@@ -797,10 +870,12 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
             children: [
               SquishSwitch(
                 value: _microSwitch,
+                activeColor: pal.primary,
                 onChanged: (v) => setState(() => _microSwitch = v),
               ),
               SpringCheck(
                 value: _microCheck,
+                activeColor: pal.primary,
                 label: i18n.pick('120Hz Spring', '120Hz 弹簧'),
                 onChanged: (v) => setState(() => _microCheck = v),
               ),
@@ -819,10 +894,12 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
               CometDial(
                 value: _microDial,
                 size: 56,
+                accentColor: pal.primary,
                 onChanged: (v) => setState(() => _microDial = v),
               ),
               HoldButton(
                 label: i18n.pick('Hold to Deploy', '长按发布'),
+                fillColor: pal.primary,
                 onComplete: () {},
               ),
             ],
@@ -857,19 +934,38 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
     );
   }
 
-  // ── Section 5: 3D Optical Cards Trio (HoloCard + GlareCard + Evervault) ───
-  Widget _buildSpatialCardsRow(BitsThemeData theme, SiteI18n i18n) {
+  // ── Section 5: Theme-Reactive 3D Optical Cards Trio ───────────────────────
+  Widget _buildSpatialCardsRow(
+    BitsThemeData theme,
+    SiteI18n i18n,
+    SiteAccentPalette pal,
+  ) {
+    final isDark = pal.isDark;
+    final cardSurface = isDark ? pal.cardBase : theme.surface;
+
     final holoTile = HoloCard(
       height: 290,
       borderRadius: BorderRadius.circular(22),
+      borderColor: pal.primary.withValues(alpha: isDark ? 0.35 : 0.25),
+      shadowColor: pal.primary.withValues(alpha: isDark ? 0.35 : 0.16),
       onTap: () => widget.onOpenDoc('holo_card'),
       child: Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF0E1320), Color(0xFF140F2D), Color(0xFF091926)],
+            colors: isDark
+                ? [
+                    pal.cardBase,
+                    Color.lerp(pal.cardBase, pal.primary, 0.18)!,
+                    Color.lerp(pal.cardBase, pal.secondary, 0.16)!,
+                  ]
+                : [
+                    cardSurface,
+                    Color.lerp(cardSurface, pal.primary, 0.08)!,
+                    Color.lerp(cardSurface, pal.secondary, 0.10)!,
+                  ],
           ),
         ),
         child: Column(
@@ -877,7 +973,12 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
           children: [
             Row(
               children: [
-                const FakeBitsLogo(size: 32, interactive: false),
+                FakeBitsLogo(
+                  size: 32,
+                  interactive: false,
+                  accentStartColor: pal.primary,
+                  accentEndColor: pal.secondary,
+                ),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -885,30 +986,32 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0x262DD4BF),
+                    color: pal.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0x552DD4BF)),
+                    border: Border.all(
+                      color: pal.primary.withValues(alpha: 0.42),
+                    ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'GLSL FOIL',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.8,
-                      color: Color(0xFF5EEAD4),
+                      color: pal.primary,
                     ),
                   ),
                 ),
               ],
             ),
             const Spacer(),
-            const Text(
+            Text(
               'HoloCard',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.6,
-                color: Colors.white,
+                color: theme.foreground,
               ),
             ),
             const SizedBox(height: 6),
@@ -917,10 +1020,10 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                 'Real-time GPU iridescent diffraction foil with 3D perspective spring tilt.',
                 '实时 GPU 全息衍射光箔与 3D 弹簧透视倾角。',
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
-                color: Color(0xFFA1A1AA),
+                color: theme.mutedForeground,
               ),
             ),
           ],
@@ -931,7 +1034,8 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
     final glareTile = GlareCard(
       height: 290,
       borderRadius: 22,
-      backgroundColor: const Color(0xFF0C0D12),
+      backgroundColor: cardSurface,
+      foilColors: pal.auroraStops,
       onTap: () => widget.onOpenDoc('aceternity_glare_card'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -941,30 +1045,30 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
               BitsIcon(
                 BitsIcons.zap,
                 size: 28,
-                primaryColor: Colors.white,
-                secondaryColor: const Color(0xFF38BDF8),
+                primaryColor: theme.foreground,
+                secondaryColor: pal.secondary,
                 trigger: BitsIconTrigger.loopOnHover,
               ),
               const Spacer(),
-              const Text(
+              Text(
                 'LINEAR SPECULAR',
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.9,
-                  color: Color(0xFF7DD3FC),
+                  color: pal.secondary,
                 ),
               ),
             ],
           ),
           const Spacer(),
-          const Text(
+          Text(
             'GlareCard',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.6,
-              color: Colors.white,
+              color: theme.foreground,
             ),
           ),
           const SizedBox(height: 6),
@@ -973,10 +1077,10 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
               'Anisotropic metallic sheen tracking pointer angle in 3D space.',
               '追随光标角度的 3D 各向异性金属镜面高光。',
             ),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
-              color: Color(0xFFA1A1AA),
+              color: theme.mutedForeground,
             ),
           ),
         ],
@@ -992,12 +1096,9 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
           text: 'Fake Bits',
           borderRadius: 22,
           badgeSize: 132,
-          backgroundColor: const Color(0xFF0A0B0F),
-          gradientColors: const [
-            Color(0xFF10B981),
-            Color(0xFF06B6D4),
-            Color(0xFF6366F1),
-          ],
+          backgroundColor: cardSurface,
+          borderColor: theme.border,
+          gradientColors: pal.auroraStops,
         ),
       ),
     );
@@ -1030,7 +1131,11 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
   }
 
   // ── Section 6: InfiniteMovingCards Component Stream ───────────────────────
-  Widget _buildInfiniteMarquee(BitsThemeData theme, SiteI18n i18n) {
+  Widget _buildInfiniteMarquee(
+    BitsThemeData theme,
+    SiteI18n i18n,
+    SiteAccentPalette pal,
+  ) {
     final highlights = [
       ('aurora', 'Aurora Shader', '实时极光 GPU 着色器', BitsIcons.flame, 'GLSL'),
       ('aceternity_pin_3d', '3D Animated Pin', '3D 悬浮图钉卡片', BitsIcons.compass, '3D'),
@@ -1077,7 +1182,7 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                         h.$4,
                         size: 24,
                         trigger: BitsIconTrigger.hover,
-                        secondaryColor: const Color(0xFF10B981),
+                        secondaryColor: pal.primary,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1106,16 +1211,15 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981)
-                                      .withValues(alpha: 0.14),
+                                  color: pal.primary.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(5),
                                 ),
                                 child: Text(
                                   h.$5,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF10B981),
+                                    color: pal.primary,
                                   ),
                                 ),
                               ),
@@ -1144,7 +1248,11 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
   }
 
   // ── Section 7: Interactive Category Index with SpotlightCard Tiles ────────
-  Widget _buildCategoryIndex(BitsThemeData theme, SiteI18n i18n) {
+  Widget _buildCategoryIndex(
+    BitsThemeData theme,
+    SiteI18n i18n,
+    SiteAccentPalette pal,
+  ) {
     final catIcons = <DemoCategory, BitsIconData>{
       DemoCategory.text: BitsIcons.edit,
       DemoCategory.cards: BitsIcons.layers,
@@ -1173,6 +1281,7 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                   'Jump directly into any category or open the full searchable card gallery.',
                   '按功能域快速直达任意组件文档，或进入全局可筛选卡片墙。',
                 ),
+                accentColor: pal.primary,
               ),
             ),
             const SizedBox(width: 12),
@@ -1209,6 +1318,7 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                       items: widget.demos
                           .where((d) => d.category == cat)
                           .toList(),
+                      palette: pal,
                       onOpenDoc: widget.onOpenDoc,
                     ),
                   ),
@@ -1220,29 +1330,51 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
     );
   }
 
-  // ── Section 8: Dramatic Bottom CTA Banner ─────────────────────────────────
-  Widget _buildBottomCtaBanner(BitsThemeData theme, SiteI18n i18n) {
+  // ── Section 8: Theme-Reactive Bottom CTA Banner ───────────────────────────
+  Widget _buildBottomCtaBanner(
+    BitsThemeData theme,
+    SiteI18n i18n,
+    SiteAccentPalette pal,
+  ) {
+    final isDark = pal.isDark;
     return ElectricBorder(
       style: ElectricBorderStyle.comet,
-      color: const Color(0xFF06B6D4),
-      secondaryColor: const Color(0xFF10B981),
+      color: pal.secondary,
+      secondaryColor: pal.primary,
       borderRadius: BorderRadius.circular(24),
-      backgroundColor: const Color(0xFF080A0F),
+      backgroundColor: pal.heroBase,
       strokeWidth: 1.5,
-      glowBlur: 14,
+      glowBlur: isDark ? 14 : 8,
       padding: const EdgeInsets.all(1.5),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22.5),
         child: Container(
-          decoration: const BoxDecoration(color: Color(0xFF080A0F)),
+          decoration: BoxDecoration(color: pal.heroBase),
           child: Stack(
             children: [
-              const Positioned.fill(
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(-0.8, -0.6),
+                        radius: 1.4,
+                        colors: [
+                          pal.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+                          pal.heroBase.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
                 child: IgnorePointer(
                   child: SparklesCore(
-                    particleDensity: 28,
-                    particleColor: Color(0xFF99F6E4),
+                    particleDensity: 26,
+                    particleColor: pal.sparkleColor,
                     backgroundColor: Colors.transparent,
+                    enableHoverRepulse: false,
                   ),
                 ),
               ),
@@ -1257,17 +1389,18 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                     final left = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        GradientText(
                           i18n.pick(
                             'Ship unforgettable Flutter interfaces today.',
                             '现在就把 Fake Bits 接入你的 Flutter 项目。',
                           ),
+                          textAlign: TextAlign.start,
+                          colors: pal.headlineGradient,
                           style: const TextStyle(
                             fontSize: 26,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: -0.7,
                             height: 1.2,
-                            color: Colors.white,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1276,10 +1409,10 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                             'Zero third-party dependencies. Native performance across iOS, Android, macOS, Windows, Linux & Web/WASM.',
                             '零第三方依赖，全平台原生流畅运行（iOS / Android / macOS / Windows / Linux / Web & WASM）。',
                           ),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             height: 1.6,
-                            color: Color(0xFFA1A1AA),
+                            color: theme.mutedForeground,
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -1289,9 +1422,13 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                           children: [
                             MovingBorderButton(
                               label: i18n.pick('Open Docs', '开始阅读文档'),
-                              glowColor: const Color(0xFF10B981),
-                              secondaryGlowColor: const Color(0xFF06B6D4),
-                              backgroundColor: const Color(0xFF0F141C),
+                              glowColor: pal.primary,
+                              secondaryGlowColor: pal.secondary,
+                              backgroundColor: isDark
+                                  ? const Color(0xFF0F141C)
+                                  : theme.foreground,
+                              foregroundColor:
+                                  isDark ? Colors.white : theme.background,
                               borderRadius: 10,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 20,
@@ -1301,6 +1438,7 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
                             ),
                             _HeroGlassButton(
                               label: i18n.pick('60 Icons', '动效图标库'),
+                              palette: pal,
                               onTap: widget.onOpenIcons,
                             ),
                           ],
@@ -1355,11 +1493,13 @@ class _SectionHeader extends StatelessWidget {
     required this.eyebrow,
     required this.title,
     required this.subtitle,
+    required this.accentColor,
   });
 
   final String eyebrow;
   final String title;
   final String subtitle;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1369,12 +1509,12 @@ class _SectionHeader extends StatelessWidget {
       children: [
         Text(
           eyebrow,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Menlo',
             fontSize: 10.5,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.4,
-            color: Color(0xFF10B981),
+            color: accentColor,
           ),
         ),
         const SizedBox(height: 8),
@@ -1405,14 +1545,103 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+class _HeroFeatureChip extends StatefulWidget {
+  const _HeroFeatureChip({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final BitsIconData icon;
+  final String title;
+  final String subtitle;
+  final SiteAccentPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  State<_HeroFeatureChip> createState() => _HeroFeatureChipState();
+}
+
+class _HeroFeatureChipState extends State<_HeroFeatureChip> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BitsTheme.of(context);
+    final pal = widget.palette;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: _hovered
+                ? pal.primary.withValues(alpha: pal.isDark ? 0.14 : 0.10)
+                : pal.badgeSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: _hovered
+                  ? pal.primary.withValues(alpha: 0.65)
+                  : theme.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BitsIcon(
+                widget.icon,
+                size: 20,
+                primaryColor: theme.foreground,
+                secondaryColor: pal.primary,
+                trigger: BitsIconTrigger.hover,
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.title,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: theme.foreground,
+                    ),
+                  ),
+                  Text(
+                    widget.subtitle,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: theme.mutedForeground,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HeroGlassButton extends StatefulWidget {
   const _HeroGlassButton({
     required this.label,
+    required this.palette,
     required this.onTap,
     this.leading,
   });
 
   final String label;
+  final SiteAccentPalette palette;
   final VoidCallback onTap;
   final Widget? leading;
 
@@ -1425,6 +1654,8 @@ class _HeroGlassButtonState extends State<_HeroGlassButton> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = BitsTheme.of(context);
+    final pal = widget.palette;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -1437,13 +1668,13 @@ class _HeroGlassButtonState extends State<_HeroGlassButton> {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           decoration: BoxDecoration(
             color: _hovered
-                ? const Color(0x26FFFFFF)
-                : const Color(0x12FFFFFF),
+                ? pal.primary.withValues(alpha: pal.isDark ? 0.16 : 0.10)
+                : pal.badgeSurface,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: _hovered
-                  ? const Color(0x662DD4BF)
-                  : const Color(0x2BFFFFFF),
+                  ? pal.primary.withValues(alpha: 0.72)
+                  : theme.border,
             ),
           ),
           child: Row(
@@ -1455,10 +1686,10 @@ class _HeroGlassButtonState extends State<_HeroGlassButton> {
               ],
               Text(
                 widget.label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: Colors.white,
+                  color: theme.foreground,
                 ),
               ),
             ],
@@ -1475,12 +1706,14 @@ class _MetricTile extends StatelessWidget {
     required this.suffix,
     required this.label,
     required this.icon,
+    required this.accentColor,
   });
 
   final double value;
   final String suffix;
   final String label;
   final BitsIconData icon;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1494,7 +1727,7 @@ class _MetricTile extends StatelessWidget {
             BitsIcon(
               icon,
               size: 20,
-              secondaryColor: const Color(0xFF10B981),
+              secondaryColor: accentColor,
               trigger: BitsIconTrigger.hover,
             ),
             const SizedBox(width: 8),
@@ -1532,12 +1765,14 @@ class _CategorySpotlightCard extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.items,
+    required this.palette,
     required this.onOpenDoc,
   });
 
   final String label;
   final BitsIconData icon;
   final List<DemoSpec> items;
+  final SiteAccentPalette palette;
   final ValueChanged<String> onOpenDoc;
 
   @override
@@ -1549,8 +1784,8 @@ class _CategorySpotlightCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       backgroundColor: theme.surface,
       borderColor: theme.border,
-      spotlightColor: const Color(0xFF06B6D4),
-      spotlightOpacity: theme.isDark ? 0.16 : 0.09,
+      spotlightColor: palette.primary,
+      spotlightOpacity: palette.isDark ? 0.18 : 0.10,
       onTap: items.isNotEmpty ? () => onOpenDoc(items.first.id) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1560,7 +1795,7 @@ class _CategorySpotlightCard extends StatelessWidget {
               BitsIcon(
                 icon,
                 size: 20,
-                secondaryColor: const Color(0xFF10B981),
+                secondaryColor: palette.primary,
                 trigger: BitsIconTrigger.hover,
               ),
               const SizedBox(width: 9),
@@ -1626,15 +1861,15 @@ class _CategorySpotlightCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                    color: palette.primary.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Text(
                     '+${items.length - preview.length}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF10B981),
+                      color: palette.primary,
                     ),
                   ),
                 ),
@@ -1670,6 +1905,7 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
     final i18n = SiteI18n.of(context);
+    final pal = SiteAccentPalette.of(theme);
 
     final tabs = [
       (i18n.stageTabAi, 'ai_prompt_composer', BitsIcons.bot),
@@ -1680,12 +1916,12 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
 
     return ElectricBorder(
       style: ElectricBorderStyle.comet,
-      color: const Color(0xFF2DD4BF),
-      secondaryColor: const Color(0xFF6366F1),
+      color: pal.primary,
+      secondaryColor: pal.secondary,
       borderRadius: BorderRadius.circular(20),
       backgroundColor: theme.surface,
-      strokeWidth: 1.4,
-      glowBlur: 12,
+      strokeWidth: 1.5,
+      glowBlur: pal.isDark ? 12 : 6,
       padding: const EdgeInsets.all(1.5),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18.5),
@@ -1706,7 +1942,6 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
                 ),
                 child: Row(
                   children: [
-                    // Studio window dots
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1738,6 +1973,7 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
                                 label: tabs[i].$1,
                                 icon: tabs[i].$3,
                                 active: widget.activeIndex == i,
+                                accentColor: pal.primary,
                                 onTap: () => widget.onSelect(i),
                               ),
                               if (i < tabs.length - 1)
@@ -1770,7 +2006,7 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
                     0 => _buildAiStage(theme, i18n),
                     1 => _buildCanvasStage(theme, i18n),
                     2 => _buildWorkflowStage(),
-                    _ => _buildShaderStage(i18n),
+                    _ => _buildShaderStage(pal),
                   },
                 ),
               ),
@@ -1949,7 +2185,7 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
     );
   }
 
-  Widget _buildShaderStage(SiteI18n i18n) {
+  Widget _buildShaderStage(SiteAccentPalette pal) {
     final shaderSpecs = [
       ('Aurora', 'aurora'),
       ('Silk', 'silk'),
@@ -1958,22 +2194,18 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
     ];
 
     final bg = switch (_shaderIndex) {
-      0 => const AuroraBackground(
-          colorStops: [
-            Color(0xFF10B981),
-            Color(0xFF06B6D4),
-            Color(0xFF8B5CF6),
-          ],
+      0 => AuroraBackground(
+          colorStops: pal.auroraStops,
           amplitude: 1.25,
           height: 0.72,
         ),
-      1 => const SilkBackground(
-          color: Color(0xFF10B981),
+      1 => SilkBackground(
+          color: pal.primary,
           speed: 3.6,
         ),
       2 => const OrbBackground(),
-      _ => const LiquidChromeBackground(
-          baseColor: Color(0xFF14B8A6),
+      _ => LiquidChromeBackground(
+          baseColor: pal.primary,
           speed: 0.45,
         ),
     };
@@ -2012,7 +2244,7 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
                           ),
                           decoration: BoxDecoration(
                             color: _shaderIndex == i
-                                ? const Color(0xFF10B981)
+                                ? pal.primary
                                 : const Color(0x1AFFFFFF),
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -2022,8 +2254,8 @@ class _GrandInteractiveStageState extends State<_GrandInteractiveStage> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: _shaderIndex == i
-                                  ? const Color(0xFF04110D)
-                                  : Colors.white,
+                                  ? Colors.white
+                                  : Colors.white70,
                             ),
                           ),
                         ),
@@ -2044,12 +2276,14 @@ class _StageTabChip extends StatefulWidget {
     required this.label,
     required this.icon,
     required this.active,
+    required this.accentColor,
     required this.onTap,
   });
 
   final String label;
   final BitsIconData icon;
   final bool active;
+  final Color accentColor;
   final VoidCallback onTap;
 
   @override
@@ -2062,7 +2296,8 @@ class _StageTabChipState extends State<_StageTabChip> {
   @override
   Widget build(BuildContext context) {
     final t = BitsTheme.of(context);
-    final activeBg = t.foreground.withValues(alpha: t.isDark ? 0.12 : 0.08);
+    final activeBg =
+        widget.accentColor.withValues(alpha: t.isDark ? 0.16 : 0.10);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -2077,8 +2312,8 @@ class _StageTabChipState extends State<_StageTabChip> {
             borderRadius: BorderRadius.circular(t.radiusSm),
             border: Border.all(
               color: widget.active
-                  ? t.borderStrong
-                  : t.borderStrong.withValues(alpha: 0.0),
+                  ? widget.accentColor.withValues(alpha: 0.55)
+                  : widget.accentColor.withValues(alpha: 0.0),
             ),
           ),
           child: Row(
@@ -2089,7 +2324,7 @@ class _StageTabChipState extends State<_StageTabChip> {
                 size: 14,
                 primaryColor:
                     widget.active ? t.foreground : t.mutedForeground,
-                secondaryColor: const Color(0xFF10B981),
+                secondaryColor: widget.accentColor,
                 trigger: BitsIconTrigger.hover,
               ),
               const SizedBox(width: 6),

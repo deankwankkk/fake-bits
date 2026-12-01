@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:fake_bits_gallery/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,6 +32,7 @@ void main() {
     expect(find.text('Blur'), findsOneWidget);
 
     // Switch effect select chip from Rise -> Blur and verify Usage updates live
+    await tester.ensureVisible(find.text('Blur'));
     await tester.tap(find.text('Blur'));
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.textContaining('SplitTextEffect.blur'), findsWidgets);
@@ -85,5 +86,12 @@ void main() {
     await tester.tap(find.text('Search'));
     await tester.pump(const Duration(milliseconds: 180));
     expect(find.textContaining('BitsIcons.search'), findsWidgets);
+
+    // Toggle Dark -> Light mode live across site shell and return Home cleanly
+    await tester.tap(find.byIcon(Icons.light_mode_outlined));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Home').first);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Explore Components'), findsOneWidget);
   });
 }

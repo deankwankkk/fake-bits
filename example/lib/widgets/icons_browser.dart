@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:fake_bits/fake_bits.dart';
 
 import '../l10n/site_i18n.dart';
+import '../theme/site_palette.dart';
 
 /// Lordicon-inspired interactive bilingual Animated Icon Library & Live
 /// Customizer Workspace for **Fake Bits**.
@@ -41,9 +42,12 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
   double _previewSize = 40.0;
   double _speed = 1.0;
 
-  // Null means follow theme.foreground cleanly in both light & dark mode.
+  // Null means follow active theme & preset accent automatically.
   Color? _primaryOverride;
-  Color _secondaryColor = BitsIcon.defaultSecondaryColor;
+  Color? _secondaryOverride;
+
+  Color get _secondaryColor =>
+      _secondaryOverride ?? SiteAccentPalette.of(BitsTheme.of(context)).primary;
 
   int _replayAllSeed = 0;
   bool _copiedCode = false;
@@ -111,7 +115,7 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
       _previewSize = 40.0;
       _speed = 1.0;
       _primaryOverride = null;
-      _secondaryColor = BitsIcon.defaultSecondaryColor;
+      _secondaryOverride = null;
       _replayAllSeed++;
     });
     _inspectorCtrl.play(fromStart: true);
@@ -237,96 +241,39 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
   }
 
   Widget _buildHeader(BitsThemeData theme, SiteI18n i18n) {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 12,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.end,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _secondaryColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: _secondaryColor.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Text(
-                      i18n.pick(
-                        'LORDICON-INSPIRED · 60 ANIMATED ICONS',
-                        '对标 LORDICON · 60 个双色动效图标',
-                      ),
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: _secondaryColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                i18n.iconsPageTitle,
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.9,
-                  height: 1.15,
-                  color: theme.foreground,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                i18n.iconsPageSubtitle(BitsIcons.all.length),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.55,
-                  color: theme.mutedForeground,
-                ),
-              ),
-            ],
+    return SiteAtmosphericBanner(
+      eyebrow: i18n.pick(
+        'LORDICON-INSPIRED · 60 ANIMATED ICONS',
+        '对标 LORDICON · 60 个双色动效图标',
+      ),
+      eyebrowIcon: BitsIcons.sparkles,
+      title: i18n.iconsPageTitle,
+      subtitle: i18n.iconsPageSubtitle(BitsIcons.all.length),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          BitsButton(
+            label: i18n.pick('Replay All', '全部播放'),
+            leadingIcon: Icons.replay_rounded,
+            size: BitsButtonSize.sm,
+            variant: BitsButtonVariant.outline,
+            onPressed: () {
+              setState(() => _replayAllSeed++);
+              _inspectorCtrl.play(fromStart: true);
+            },
           ),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+          if (widget.onOpenDocs != null) ...[
+            const SizedBox(width: 8),
             BitsButton(
-              label: i18n.pick('Replay All', '全部播放'),
-              leadingIcon: Icons.replay_rounded,
+              label: i18n.pick('API Docs', '组件文档'),
+              trailingIcon: Icons.arrow_forward_rounded,
               size: BitsButtonSize.sm,
-              variant: BitsButtonVariant.outline,
-              onPressed: () {
-                setState(() => _replayAllSeed++);
-                _inspectorCtrl.play(fromStart: true);
-              },
+              variant: BitsButtonVariant.secondary,
+              onPressed: widget.onOpenDocs,
             ),
-            if (widget.onOpenDocs != null) ...[
-              const SizedBox(width: 8),
-              BitsButton(
-                label: i18n.pick('API Docs', '组件文档'),
-                trailingIcon: Icons.arrow_forward_rounded,
-                size: BitsButtonSize.sm,
-                variant: BitsButtonVariant.secondary,
-                onPressed: widget.onOpenDocs,
-              ),
-            ],
           ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -875,7 +822,7 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
                         selected: _secondaryColor == c,
                         borderColor: theme.border,
                         ringColor: theme.foreground,
-                        onTap: () => setState(() => _secondaryColor = c),
+                        onTap: () => setState(() => _secondaryOverride = c),
                       ),
                   ],
                 ),

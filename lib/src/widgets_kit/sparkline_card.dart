@@ -128,15 +128,19 @@ class _BitsSparklineCardState extends State<BitsSparklineCard>
     final strokeColor = widget.lineColor ?? trendColor;
     final hasData = widget.data.length >= 2;
 
-    return Container(
-      width: widget.width,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: theme.borderRadiusLg,
-        border: Border.all(color: theme.border, width: 1),
-      ),
-      child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final resolvedWidth = widget.width ??
+            (constraints.maxWidth.isFinite ? null : 280.0);
+        return Container(
+          width: resolvedWidth,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: theme.surface,
+            borderRadius: theme.borderRadiusLg,
+            border: Border.all(color: theme.border, width: 1),
+          ),
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -305,6 +309,8 @@ class _BitsSparklineCardState extends State<BitsSparklineCard>
             ),
         ],
       ),
+        );
+      },
     );
   }
 }

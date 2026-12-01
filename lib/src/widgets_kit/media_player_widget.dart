@@ -187,15 +187,19 @@ class _BitsMediaPlayerWidgetState extends State<BitsMediaPlayerWidget>
       milliseconds: (track.duration.inMilliseconds * _progress).round(),
     );
 
-    return Container(
-      width: widget.width,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: theme.borderRadiusLg,
-        border: Border.all(color: theme.border, width: 1),
-      ),
-      child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final resolvedWidth = widget.width ??
+            (constraints.maxWidth.isFinite ? null : 300.0);
+        return Container(
+          width: resolvedWidth,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.surface,
+            borderRadius: theme.borderRadiusLg,
+            border: Border.all(color: theme.border, width: 1),
+          ),
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -400,6 +404,8 @@ class _BitsMediaPlayerWidgetState extends State<BitsMediaPlayerWidget>
           ),
         ],
       ),
+        );
+      },
     );
   }
 }

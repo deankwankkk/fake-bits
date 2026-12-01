@@ -147,15 +147,19 @@ class _BitsPomodoroWidgetState extends State<BitsPomodoroWidget> {
             ? (_mode == BitsPomodoroMode.focus ? 'FOCUSING' : 'RESTING')
             : (_remaining == _totalDuration ? 'READY' : 'PAUSED'));
 
-    return Container(
-      width: widget.width,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: theme.borderRadiusLg,
-        border: Border.all(color: theme.border, width: 1),
-      ),
-      child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final resolvedWidth = widget.width ??
+            (constraints.maxWidth.isFinite ? null : 280.0);
+        return Container(
+          width: resolvedWidth,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: theme.surface,
+            borderRadius: theme.borderRadiusLg,
+            border: Border.all(color: theme.border, width: 1),
+          ),
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -248,24 +252,35 @@ class _BitsPomodoroWidgetState extends State<BitsPomodoroWidget> {
           // Controls & session indicators.
           Row(
             children: [
-              _ActionPillButton(
-                label: _running ? 'Pause' : 'Start',
-                icon: _running
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-                primary: true,
-                theme: theme,
-                onTap: _toggleRun,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ActionPillButton(
+                        label: _running ? 'Pause' : 'Start',
+                        icon: _running
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        primary: true,
+                        theme: theme,
+                        onTap: _toggleRun,
+                      ),
+                      const SizedBox(width: 8),
+                      _ActionPillButton(
+                        label: 'Reset',
+                        icon: Icons.refresh_rounded,
+                        primary: false,
+                        theme: theme,
+                        onTap: _reset,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(width: 8),
-              _ActionPillButton(
-                label: 'Reset',
-                icon: Icons.refresh_rounded,
-                primary: false,
-                theme: theme,
-                onTap: _reset,
-              ),
-              const Spacer(),
+              const SizedBox(width: 10),
               // 4-dot cycle progress indicator.
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -286,6 +301,8 @@ class _BitsPomodoroWidgetState extends State<BitsPomodoroWidget> {
           ),
         ],
       ),
+        );
+      },
     );
   }
 }

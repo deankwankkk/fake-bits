@@ -632,10 +632,15 @@ List<DemoSpec> buildAceternityExpansionDemos() => [
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Comet Invitation',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+                    Flexible(
+                      child: Text(
+                        'Comet Invitation',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
                     ),
+                    SizedBox(width: 8),
                     Text(
                       '#F7RA',
                       style: TextStyle(fontFamily: 'Menlo', fontSize: 12, color: Color(0xFF94A3B8)),

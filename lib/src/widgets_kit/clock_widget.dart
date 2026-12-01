@@ -211,15 +211,19 @@ class _BitsClockWidgetState extends State<BitsClockWidget>
     final digitalHm = '${_two(displayHour)}:${_two(_now.minute)}';
     final digitalSec = _two(_now.second);
 
-    return Container(
-      width: widget.width,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: theme.borderRadiusLg,
-        border: Border.all(color: theme.border, width: 1),
-      ),
-      child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final resolvedWidth = widget.width ??
+            (constraints.maxWidth.isFinite ? null : 248.0);
+        return Container(
+          width: resolvedWidth,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: theme.surface,
+            borderRadius: theme.borderRadiusLg,
+            border: Border.all(color: theme.border, width: 1),
+          ),
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -275,6 +279,8 @@ class _BitsClockWidgetState extends State<BitsClockWidget>
           ),
         ],
       ),
+        );
+      },
     );
   }
 

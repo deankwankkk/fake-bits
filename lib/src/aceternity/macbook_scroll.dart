@@ -317,14 +317,17 @@ class _MacbookStage extends StatelessWidget {
               ),
             ),
 
-            // MacBook Assembly scaled cleanly to fit viewport
-            Transform.scale(
-              scale: fitScale,
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                width: laptopWidth,
-                height: lidHeight + baseHeight + 14.0,
-                child: Stack(
+            // MacBook Assembly scaled cleanly in both layout and paint
+            SizedBox(
+              width: laptopWidth * fitScale,
+              height: (lidHeight + baseHeight + 14.0) * fitScale,
+              child: FittedBox(
+                fit: BoxFit.contain,
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: laptopWidth,
+                  height: lidHeight + baseHeight + 14.0,
+                  child: Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.topCenter,
                   children: [
@@ -427,6 +430,7 @@ class _MacbookStage extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             ),
           ],
         ),

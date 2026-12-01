@@ -373,12 +373,16 @@ class _TimelineHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: theme.foreground,
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: theme.foreground,
+              ),
             ),
           ),
           const SizedBox(width: 10),

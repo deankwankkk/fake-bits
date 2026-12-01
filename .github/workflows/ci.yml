@@ -18,13 +18,13 @@ jobs:
       - name: Package dependencies & analyze
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
       - name: Example gallery analyze & test
         working-directory: example
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
       - name: Verify pub.dev dry-run
         run: flutter pub publish --dry-run

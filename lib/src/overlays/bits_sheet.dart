@@ -134,18 +134,20 @@ Future<T?> showBitsSheet<T>({
       return Stack(
         children: [
           Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: barrierDismissible
-                  ? () => Navigator.of(sheetContext).maybePop()
-                  : null,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: blurSigma * curved.value,
-                  sigmaY: blurSigma * curved.value,
-                ),
-                child: ColoredBox(
-                  color: tint.withValues(alpha: tint.a * curved.value),
+            child: RepaintBoundary(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: barrierDismissible
+                    ? () => Navigator.of(sheetContext).maybePop()
+                    : null,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: blurSigma * curved.value,
+                    sigmaY: blurSigma * curved.value,
+                  ),
+                  child: ColoredBox(
+                    color: tint.withValues(alpha: tint.a * curved.value),
+                  ),
                 ),
               ),
             ),
@@ -155,7 +157,7 @@ Future<T?> showBitsSheet<T>({
               begin: beginOffset,
               end: Offset.zero,
             ).animate(curved),
-            child: child,
+            child: RepaintBoundary(child: child),
           ),
         ],
       );

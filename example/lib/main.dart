@@ -588,9 +588,10 @@ class _SiteShellState extends State<SiteShell> {
       children: [
         _buildDocsSidebar(theme),
         Expanded(
-          child: SingleChildScrollView(
-            controller: _docsScrollCtrl,
-            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+          child: RepaintBoundary(
+            child: SingleChildScrollView(
+              controller: _docsScrollCtrl,
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 880),
@@ -913,6 +914,7 @@ class _SiteShellState extends State<SiteShell> {
               ),
             ),
           ),
+          ),
         ),
         if (showRightToc) _buildRightRail(theme),
       ],
@@ -1044,9 +1046,10 @@ class _SiteShellState extends State<SiteShell> {
               ),
             ),
           Expanded(
-            child: ListView(
-              controller: _sidebarScrollCtrl,
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 28),
+            child: RepaintBoundary(
+              child: ListView(
+                controller: _sidebarScrollCtrl,
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 28),
               children: [
                 for (final cat in _docsSection.categories) ...[
                   if (filtered.any((e) => e.category == cat)) ...[
@@ -1092,6 +1095,7 @@ class _SiteShellState extends State<SiteShell> {
                   ],
                 ],
               ],
+            ),
             ),
           ),
         ],

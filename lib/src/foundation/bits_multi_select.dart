@@ -245,22 +245,34 @@ class _BitsMultiSelectState<T> extends State<BitsMultiSelect<T>>
                                           ),
                                         ),
                                       )
-                                    : ListView.builder(
-                                        shrinkWrap: true,
-                                        padding: const EdgeInsets.all(5),
-                                        itemCount: items.length,
-                                        itemBuilder: (context, idx) {
-                                          final opt = items[idx];
-                                          final checked = widget.selectedValues
-                                              .contains(opt.value);
-                                          return _MultiSelectRow(
-                                            option: opt,
-                                            checked: checked,
-                                            onTap: opt.disabled
-                                                ? null
-                                                : () => _toggleValue(opt.value),
-                                          );
-                                        },
+                                    : RepaintBoundary(
+                                        child: SizedBox(
+                                          height: math.min(
+                                            items.length * 42.0 + 10.0,
+                                            math.max(
+                                              100.0,
+                                              widget.maxDropdownHeight - 86.0,
+                                            ),
+                                          ),
+                                          child: ListView.builder(
+                                            padding: const EdgeInsets.all(5),
+                                            itemCount: items.length,
+                                            itemBuilder: (context, idx) {
+                                              final opt = items[idx];
+                                              final checked = widget
+                                                  .selectedValues
+                                                  .contains(opt.value);
+                                              return _MultiSelectRow(
+                                                option: opt,
+                                                checked: checked,
+                                                onTap: opt.disabled
+                                                    ? null
+                                                    : () =>
+                                                        _toggleValue(opt.value),
+                                              );
+                                            },
+                                          ),
+                                        ),
                                       ),
                               ),
                               Divider(

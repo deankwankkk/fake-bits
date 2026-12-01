@@ -82,7 +82,9 @@ class _BitsSelectState<T> extends State<BitsSelect<T>>
   bool _focused = false;
   bool _openUpward = false;
   String _query = '';
-  int _highlightedIndex = -1;
+  final ValueNotifier<int> _highlightedIndex = ValueNotifier<int>(-1);
+  Offset? _lastPointerGlobalPos;
+  bool _isUserScrolling = false;
 
   bool get _enabled => widget.enabled && widget.onChanged != null;
 
@@ -146,6 +148,7 @@ class _BitsSelectState<T> extends State<BitsSelect<T>>
     _triggerFocusNode.dispose();
     _dropdownFocusNode.dispose();
     _searchController.dispose();
+    _highlightedIndex.dispose();
     _animController.dispose();
     super.dispose();
   }
@@ -182,7 +185,8 @@ class _BitsSelectState<T> extends State<BitsSelect<T>>
     _query = '';
     _searchController.clear();
     final filtered = _filteredOptions;
-    _highlightedIndex = filtered.indexWhere((o) => o.value == widget.value);
+    _highlightedIndex.value =
+        filtered.indexWhere((o) => o.value == widget.value);
 
     _overlayEntry = _buildOverlayEntry(size.width, size.height);
     Overlay.of(context, rootOverlay: true).insert(_overlayEntry!);
@@ -233,13 +237,12 @@ class _BitsSelectState<T> extends State<BitsSelect<T>>
   void _moveHighlight(int delta) {
     final options = _filteredOptions;
     if (options.isEmpty) return;
-    var index = _highlightedIndex;
+    var index = _highlightedIndex.value;
     for (var i = 0; i < options.length; i++) {
       index = (index + delta) % options.length;
       if (index < 0) index += options.length;
       if (!options[index].disabled) {
-        _highlightedIndex = index;
-        _overlayEntry?.markNeedsBuild();
+        _highlightedIndex.value = index;
         return;
       }
     }
@@ -286,9 +289,9 @@ class _BitsSelectState<T> extends State<BitsSelect<T>>
                       return KeyEventResult.handled;
                     }
                     if (event.logicalKey == LogicalKeyboardKey.enter) {
-                      if (_highlightedIndex >= 0 &&
-                          _highlightedIndex < filtered.length) {
-                        _selectOption(filtered[_highlightedIndex]);
+                      final hi = _highlightedIndex.value;
+                      if (hi >= 0 && hi < filtered.length) {
+                        _selectOption(filtered[hi]);
                         return KeyEventResult.handled;
                       }
                     }
@@ -345,7 +348,7 @@ class _BitsSelectState<T> extends State<BitsSelect<T>>
                                           autofocus: true,
                                           onChanged: (v) {
                                             _query = v;
-                                            _highlightedIndex = 0;
+                                            _highlightedIndex.value = 0;
                                             _overlayEntry?.markNeedsBuild();
                                           },
                                           cursorColor: theme.primary,
@@ -384,30 +387,74 @@ class _BitsSelectState<T> extends State<BitsSelect<T>>
                                 )
                               else
                                 Flexible(
-                                  child: ListView.builder(
-                                    padding: const EdgeInsets.all(5),
-                                    shrinkWrap: true,
-                                    itemCount: filtered.length,
-                                    itemBuilder: (_, index) {
-                                      final option = filtered[index];
-                                      final selected =
-                                          option.value == widget.value;
-                                      final highlighted =
-                                          index == _highlightedIndex;
-                                      return _SelectOptionRow<T>(
-                                        option: option,
-                                        selected: selected,
-                                        highlighted: highlighted,
-                                        theme: theme,
-                                        onHover: () {
-                                          if (_highlightedIndex != index) {
-                                            _highlightedIndex = index;
-                                            _overlayEntry?.markNeedsBuild();
-                                          }
-                                        },
-                                        onTap: () => _selectOption(option),
-                                      );
-                                    },
+                                  child: RepaintBoundary(
+                                    child: NotificationListener<
+                                        ScrollNotification>(
+                                      onNotification: (n) {
+                                        if (n is ScrollStartNotification) {
+                                          _isUserScrolling = true;
+                                        } else if (n is ScrollEndNotification) {
+                                          _isUserScrolling = false;
+                                        }
+                                        return false;
+                                      },
+                                      child: SizedBox(
+                                        height: math.min(
+                                          filtered.fold<double>(
+                                                10.0,
+                                                (sum, o) =>
+                                                    sum +
+                                                    (o.subtitle != null
+                                                        ? 52.0
+                                                        : 38.0),
+                                              ),
+                                          math.max(
+                                            80.0,
+                                            widget.maxDropdownHeight -
+                                                (widget.searchable
+                                                    ? 44.0
+                                                    : 0.0),
+                                          ),
+                                        ),
+                                        child: ListView.builder(
+                                          padding: const EdgeInsets.all(5),
+                                          itemCount: filtered.length,
+                                          itemBuilder: (_, index) {
+                                            final option = filtered[index];
+                                            final selected =
+                                                option.value == widget.value;
+                                            return _SelectOptionRow<T>(
+                                              option: option,
+                                              selected: selected,
+                                              index: index,
+                                              highlightedIndexListenable:
+                                                  _highlightedIndex,
+                                              theme: theme,
+                                              onHover: (event) {
+                                                if (_isUserScrolling) return;
+                                                final prev =
+                                                    _lastPointerGlobalPos;
+                                                _lastPointerGlobalPos =
+                                                    event.position;
+                                                if (prev != null &&
+                                                    (event.position - prev)
+                                                            .distanceSquared <
+                                                        2.25) {
+                                                  return;
+                                                }
+                                                if (_highlightedIndex.value !=
+                                                    index) {
+                                                  _highlightedIndex.value =
+                                                      index;
+                                                }
+                                              },
+                                              onTap: () =>
+                                                  _selectOption(option),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                             ],
@@ -604,7 +651,8 @@ class _SelectOptionRow<T> extends StatelessWidget {
   const _SelectOptionRow({
     required this.option,
     required this.selected,
-    required this.highlighted,
+    required this.index,
+    required this.highlightedIndexListenable,
     required this.theme,
     required this.onHover,
     required this.onTap,
@@ -612,35 +660,44 @@ class _SelectOptionRow<T> extends StatelessWidget {
 
   final BitsSelectOption<T> option;
   final bool selected;
-  final bool highlighted;
+  final int index;
+  final ValueNotifier<int> highlightedIndexListenable;
   final BitsThemeData theme;
-  final VoidCallback onHover;
+  final PointerHoverEventListener onHover;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final bg = highlighted && !option.disabled
-        ? theme.surfaceHover
-        : selected
-            ? theme.primary.withValues(alpha: theme.isDark ? 0.14 : 0.08)
-            : theme.surfaceHover.withValues(alpha: 0.0);
-
     return MouseRegion(
       cursor: option.disabled
           ? SystemMouseCursors.basic
           : SystemMouseCursors.click,
-      onEnter: (_) => onHover(),
+      onHover: onHover,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: option.disabled ? null : onTap,
         child: Opacity(
           opacity: option.disabled ? 0.42 : 1.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(theme.radiusSm - 1),
-            ),
+          child: ValueListenableBuilder<int>(
+            valueListenable: highlightedIndexListenable,
+            builder: (context, highlightedIdx, child) {
+              final highlighted = highlightedIdx == index;
+              final bg = highlighted && !option.disabled
+                  ? theme.surfaceHover
+                  : selected
+                      ? theme.primary
+                          .withValues(alpha: theme.isDark ? 0.14 : 0.08)
+                      : theme.surfaceHover.withValues(alpha: 0.0);
+              return Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(theme.radiusSm - 1),
+                ),
+                child: child,
+              );
+            },
             child: Row(
               children: [
                 if (option.icon != null) ...[

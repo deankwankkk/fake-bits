@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fake_bits/fake_bits.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -978,5 +979,63 @@ void main() {
     expect(find.byType(AiConfidencePill), findsOneWidget);
     expect(find.byType(AiSlashCommandPalette), findsOneWidget);
     expect(find.byType(AiThinkingBlock), findsOneWidget);
+  });
+
+  testWidgets(
+      'BitsCommandPalette scrolls smoothly across 160+ grouped items without jumping',
+      (tester) async {
+    BitsCommandItem? chosen;
+    final items = List<BitsCommandItem>.generate(
+      162,
+      (i) => BitsCommandItem(
+        id: 'cmd_$i',
+        title: 'Component $i',
+        subtitle: 'Interactive demo item #$i',
+        group: 'Group ${i ~/ 15}',
+        icon: Icons.widgets_outlined,
+        onSelect: () {},
+      ),
+    );
+
+    await tester.pumpWidget(
+      BitsTheme(
+        data: BitsThemeData.dark(preset: BitsColorPreset.linear),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: BitsCommandPalette(
+                items: items,
+                onItemSelected: (item) => chosen = item,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Drag-scroll smoothly downward multiple times and verify monotonic offset
+    final listFinder = find.byType(ListView);
+    expect(listFinder, findsOneWidget);
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: listFinder, matching: find.byType(Scrollable)),
+    );
+
+    await tester.drag(listFinder, const Offset(0, -320));
+    await tester.pump(const Duration(milliseconds: 50));
+    final offset1 = scrollable.position.pixels;
+    expect(offset1, greaterThan(100));
+
+    await tester.drag(listFinder, const Offset(0, -320));
+    await tester.pump(const Duration(milliseconds: 50));
+    final offset2 = scrollable.position.pixels;
+    expect(offset2, greaterThan(offset1));
+
+    // Keyboard down + Enter selects exact item #1 cleanly (no index corruption)
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(chosen?.id, equals('cmd_1'));
   });
 }

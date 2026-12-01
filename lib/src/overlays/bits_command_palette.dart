@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -62,19 +63,21 @@ Future<BitsCommandItem?> showBitsCommandPalette({
             alignment: const Alignment(0, -0.35),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: Material(
-                type: MaterialType.transparency,
-                child: BitsCommandPalette(
-                  items: items,
-                  placeholder: placeholder,
-                  emptyState: emptyState,
-                  maxWidth: maxWidth,
-                  maxHeight: maxHeight,
-                  onDismiss: () => Navigator.of(dialogContext).maybePop(),
-                  onItemSelected: (item) {
-                    Navigator.of(dialogContext).pop(item);
-                    item.onSelect();
-                  },
+              child: RepaintBoundary(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: BitsCommandPalette(
+                    items: items,
+                    placeholder: placeholder,
+                    emptyState: emptyState,
+                    maxWidth: maxWidth,
+                    maxHeight: maxHeight,
+                    onDismiss: () => Navigator.of(dialogContext).maybePop(),
+                    onItemSelected: (item) {
+                      Navigator.of(dialogContext).pop(item);
+                      item.onSelect();
+                    },
+                  ),
                 ),
               ),
             ),
@@ -95,18 +98,20 @@ Future<BitsCommandItem?> showBitsCommandPalette({
       return Stack(
         children: [
           Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: barrierDismissible
-                  ? () => Navigator.of(dialogContext).maybePop()
-                  : null,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: blurSigma * curved.value,
-                  sigmaY: blurSigma * curved.value,
-                ),
-                child: ColoredBox(
-                  color: tint.withValues(alpha: tint.a * curved.value),
+            child: RepaintBoundary(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: barrierDismissible
+                    ? () => Navigator.of(dialogContext).maybePop()
+                    : null,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: blurSigma * curved.value,
+                    sigmaY: blurSigma * curved.value,
+                  ),
+                  child: ColoredBox(
+                    color: tint.withValues(alpha: tint.a * curved.value),
+                  ),
                 ),
               ),
             ),
@@ -132,6 +137,10 @@ Future<BitsCommandItem?> showBitsCommandPalette({
 
 /// Searchable Cmd+K command palette with grouped results, arrow-key navigation,
 /// Enter selection, and shortcut badges.
+///
+/// Uses virtualized [ListView.builder] with precomputed row offsets and
+/// [ValueNotifier]-scoped row highlighting so trackpad/wheel scrolling stays
+/// silky-smooth at 120fps without layout jumps or stationary-pointer flicker.
 class BitsCommandPalette extends StatefulWidget {
   const BitsCommandPalette({
     super.key,
@@ -162,18 +171,50 @@ class BitsCommandPalette extends StatefulWidget {
 }
 
 class _BitsCommandPaletteState extends State<BitsCommandPalette> {
+  static const double _searchBarHeight = 48.0;
+  static const double _footerHeight = 36.0;
+  static const double _listVerticalPadding = 8.0;
+  static const double _firstHeaderHeight = 26.0;
+  static const double _sectionHeaderHeight = 34.0;
+  static const double _itemWithSubtitleHeight = 58.0;
+  static const double _itemCompactHeight = 46.0;
+
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
-  final Map<String, GlobalKey> _itemKeys = <String, GlobalKey>{};
+  final ValueNotifier<int> _selectedIndex = ValueNotifier<int>(0);
 
   String _query = '';
-  int _selectedIndex = 0;
+  List<_PaletteRow> _rows = const [];
+  List<BitsCommandItem> _visualOrder = const [];
+  List<double> _itemTopOffsets = const [];
+  List<double> _itemHeights = const [];
+  double _totalContentHeight = 0;
+
+  /// Tracks the last pointer position so stationary cursors during scrolling
+  /// never hijack selection highlight or cause scroll jitter.
+  Offset? _lastPointerGlobalPos;
+  bool _isUserScrolling = false;
 
   @override
   void initState() {
     super.initState();
+    _rebuildCachedRows();
     _searchController.addListener(_handleSearchChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant BitsCommandPalette oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items)) {
+      _rebuildCachedRows();
+      if (_visualOrder.isEmpty) {
+        _selectedIndex.value = -1;
+      } else {
+        _selectedIndex.value =
+            _selectedIndex.value.clamp(0, _visualOrder.length - 1);
+      }
+    }
   }
 
   @override
@@ -182,6 +223,7 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     _scrollController.dispose();
+    _selectedIndex.dispose();
     super.dispose();
   }
 
@@ -190,9 +232,63 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
     if (nextQuery != _query) {
       setState(() {
         _query = nextQuery;
-        _selectedIndex = 0;
+        _rebuildCachedRows();
       });
+      _selectedIndex.value = _visualOrder.isEmpty ? -1 : 0;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
     }
+  }
+
+  void _rebuildCachedRows() {
+    final filtered = _filterItems();
+    final groups = <String, List<BitsCommandItem>>{};
+    for (final item in filtered) {
+      final key = item.group ?? 'Commands';
+      groups.putIfAbsent(key, () => <BitsCommandItem>[]).add(item);
+    }
+
+    final rows = <_PaletteRow>[];
+    final visualOrder = <BitsCommandItem>[];
+    final offsets = <double>[];
+    final heights = <double>[];
+
+    double y = _listVerticalPadding;
+    var sectionIdx = 0;
+    for (final entry in groups.entries) {
+      final headerH =
+          sectionIdx == 0 ? _firstHeaderHeight : _sectionHeaderHeight;
+      rows.add(_PaletteRow.header(
+        title: entry.key,
+        isFirst: sectionIdx == 0,
+        height: headerH,
+      ));
+      y += headerH;
+
+      for (final item in entry.value) {
+        final flatIndex = visualOrder.length;
+        final rowH = item.subtitle != null
+            ? _itemWithSubtitleHeight
+            : _itemCompactHeight;
+        visualOrder.add(item);
+        offsets.add(y);
+        heights.add(rowH);
+        rows.add(_PaletteRow.item(
+          item: item,
+          flatIndex: flatIndex,
+          height: rowH,
+        ));
+        y += rowH;
+      }
+      sectionIdx++;
+    }
+
+    _rows = rows;
+    _visualOrder = visualOrder;
+    _itemTopOffsets = offsets;
+    _itemHeights = heights;
+    _totalContentHeight = y + _listVerticalPadding;
   }
 
   List<BitsCommandItem> _filterItems() {
@@ -211,39 +307,56 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
     }).toList();
   }
 
-  List<_PaletteSection> _groupItems(List<BitsCommandItem> items) {
-    final groups = <String, List<BitsCommandItem>>{};
-    for (final item in items) {
-      final key = item.group ?? 'Commands';
-      groups.putIfAbsent(key, () => <BitsCommandItem>[]).add(item);
+  void _moveSelection(int delta) {
+    if (_visualOrder.isEmpty) return;
+    final current = _selectedIndex.value < 0 ? 0 : _selectedIndex.value;
+    final next = (current + delta) % _visualOrder.length;
+    final wrapped = next < 0 ? _visualOrder.length - 1 : next;
+    _selectedIndex.value = wrapped;
+    _scrollSelectedIntoView(wrapped);
+  }
+
+  void _scrollSelectedIntoView(int flatIndex) {
+    if (!_scrollController.hasClients ||
+        flatIndex < 0 ||
+        flatIndex >= _itemTopOffsets.length) {
+      return;
     }
-    return groups.entries
-        .map((e) => _PaletteSection(title: e.key, items: e.value))
-        .toList();
+
+    final pos = _scrollController.position;
+    final itemTop = _itemTopOffsets[flatIndex];
+    final itemBottom = itemTop + _itemHeights[flatIndex];
+    final viewportTop = pos.pixels;
+    final viewportBottom = viewportTop + pos.viewportDimension;
+
+    double? target;
+    if (itemTop < viewportTop + 8) {
+      target = (itemTop - 8).clamp(0.0, pos.maxScrollExtent);
+    } else if (itemBottom > viewportBottom - 8) {
+      target =
+          (itemBottom - pos.viewportDimension + 8).clamp(0.0, pos.maxScrollExtent);
+    }
+
+    if (target != null && (target - pos.pixels).abs() > 0.5) {
+      _scrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
-  void _moveSelection(int delta, List<BitsCommandItem> flatItems) {
-    if (flatItems.isEmpty) return;
-    final next = (_selectedIndex + delta) % flatItems.length;
-    final wrapped = next < 0 ? flatItems.length - 1 : next;
-    setState(() => _selectedIndex = wrapped);
-    _scrollSelectedIntoView(flatItems[wrapped]);
-  }
-
-  void _scrollSelectedIntoView(BitsCommandItem item) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final key = _itemKeys[item.id];
-      final ctx = key?.currentContext;
-      if (ctx != null) {
-        Scrollable.ensureVisible(
-          ctx,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+  void _handlePointerHover(int flatIndex, PointerHoverEvent event) {
+    if (_isUserScrolling) return;
+    final pos = event.position;
+    final prev = _lastPointerGlobalPos;
+    _lastPointerGlobalPos = pos;
+    if (prev != null && (pos - prev).distanceSquared < 2.25) {
+      return;
+    }
+    if (_selectedIndex.value != flatIndex) {
+      _selectedIndex.value = flatIndex;
+    }
   }
 
   void _triggerItem(BitsCommandItem item) {
@@ -254,26 +367,23 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
     }
   }
 
-  KeyEventResult _handleKeyEvent(
-    KeyEvent event,
-    List<BitsCommandItem> flatItems,
-  ) {
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
 
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      _moveSelection(1, flatItems);
+      _moveSelection(1);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      _moveSelection(-1, flatItems);
+      _moveSelection(-1);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.enter) {
-      if (flatItems.isNotEmpty) {
-        final safe = _selectedIndex.clamp(0, flatItems.length - 1);
-        _triggerItem(flatItems[safe]);
+      if (_visualOrder.isNotEmpty) {
+        final safe = _selectedIndex.value.clamp(0, _visualOrder.length - 1);
+        _triggerItem(_visualOrder[safe]);
       }
       return KeyEventResult.handled;
     }
@@ -288,16 +398,13 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
-    final filtered = _filterItems();
-    final sections = _groupItems(filtered);
-
-    // Build flattened order matching visual group ordering.
-    final visualOrder = <BitsCommandItem>[
-      for (final s in sections) ...s.items,
-    ];
-    final safeSelectedIndex = visualOrder.isEmpty
-        ? -1
-        : _selectedIndex.clamp(0, visualOrder.length - 1);
+    final maxListHeight = math.max(
+      120.0,
+      widget.maxHeight - _searchBarHeight - _footerHeight - 2,
+    );
+    final listHeight = _visualOrder.isEmpty
+        ? null
+        : math.min(_totalContentHeight, maxListHeight);
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -305,7 +412,7 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
         maxHeight: widget.maxHeight,
       ),
       child: Focus(
-        onKeyEvent: (_, event) => _handleKeyEvent(event, visualOrder),
+        onKeyEvent: (_, event) => _handleKeyEvent(event),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: theme.surfaceElevated,
@@ -324,17 +431,17 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
                 _buildSearchBar(theme),
                 Divider(height: 1, thickness: 1, color: theme.border),
                 Flexible(
-                  child: visualOrder.isEmpty
+                  child: _visualOrder.isEmpty
                       ? _buildEmptyState(theme)
-                      : _buildResultsList(
-                          theme: theme,
-                          sections: sections,
-                          visualOrder: visualOrder,
-                          selectedIndex: safeSelectedIndex,
+                      : SizedBox(
+                          height: listHeight,
+                          child: RepaintBoundary(
+                            child: _buildResultsList(theme),
+                          ),
                         ),
                 ),
                 Divider(height: 1, thickness: 1, color: theme.border),
-                _buildFooterHints(theme, visualOrder.length),
+                _buildFooterHints(theme, _visualOrder.length),
               ],
             ),
           ),
@@ -345,12 +452,12 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
 
   Widget _buildSearchBar(BitsThemeData theme) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
           Icon(
             Icons.search_rounded,
-            size: 19,
+            size: 18,
             color: theme.mutedForeground,
           ),
           const SizedBox(width: 10),
@@ -362,39 +469,40 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
               style: TextStyle(
                 fontSize: 14.5,
                 color: theme.foreground,
+                height: 1.3,
               ),
               cursorColor: theme.primary,
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
                 hintText: widget.placeholder,
                 hintStyle: TextStyle(
                   fontSize: 14.5,
-                  color: theme.mutedForeground.withValues(alpha: 0.8),
+                  color: theme.mutedForeground,
                 ),
-                contentPadding: EdgeInsets.zero,
               ),
             ),
           ),
           if (_query.isNotEmpty) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
-                onTap: () {
-                  _searchController.clear();
-                  _searchFocusNode.requestFocus();
-                },
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: theme.mutedForeground,
+                onTap: () => _searchController.clear(),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: theme.mutedForeground,
+                  ),
                 ),
               ),
             ),
           ],
           if (widget.onDismiss != null) ...[
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
@@ -408,142 +516,73 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
     );
   }
 
-  Widget _buildResultsList({
-    required BitsThemeData theme,
-    required List<_PaletteSection> sections,
-    required List<BitsCommandItem> visualOrder,
-    required int selectedIndex,
-  }) {
-    var runningIndex = 0;
-
-    return ListView(
-      controller: _scrollController,
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-      children: [
-        for (var s = 0; s < sections.length; s++) ...[
-          Padding(
-            padding: EdgeInsets.fromLTRB(10, s == 0 ? 4 : 12, 10, 6),
-            child: Text(
-              sections[s].title.toUpperCase(),
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.75,
-                color: theme.mutedForeground.withValues(alpha: 0.85),
-              ),
-            ),
+  Widget _buildResultsList(BitsThemeData theme) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification) {
+          _isUserScrolling = true;
+        } else if (notification is ScrollEndNotification) {
+          _isUserScrolling = false;
+        }
+        return false;
+      },
+      child: Scrollbar(
+        controller: _scrollController,
+        radius: const Radius.circular(99),
+        thickness: 5,
+        child: ListView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.symmetric(
+            vertical: _listVerticalPadding,
+            horizontal: 8,
           ),
-          for (final item in sections[s].items)
-            Builder(
-              builder: (context) {
-                final flatIndex = runningIndex++;
-                final isSelected = flatIndex == selectedIndex;
-                final itemKey =
-                    _itemKeys.putIfAbsent(item.id, () => GlobalKey());
-
-                return MouseRegion(
-                  key: itemKey,
-                  cursor: SystemMouseCursors.click,
-                  onEnter: (_) {
-                    if (_selectedIndex != flatIndex) {
-                      setState(() => _selectedIndex = flatIndex);
-                    }
-                  },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _triggerItem(item),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 1),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? theme.primary.withValues(
-                                alpha: theme.isDark ? 0.18 : 0.12,
-                              )
-                            : theme.primary.withValues(alpha: 0.0),
-                        borderRadius: BorderRadius.circular(theme.radiusSm),
-                        border: Border.all(
-                          color: isSelected
-                              ? theme.primary.withValues(alpha: 0.45)
-                              : theme.primary.withValues(alpha: 0.0),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          if (item.icon != null) ...[
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? theme.primary.withValues(alpha: 0.22)
-                                    : theme.secondary,
-                                borderRadius: BorderRadius.circular(7),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? theme.primary.withValues(alpha: 0.4)
-                                      : theme.border,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: Icon(
-                                item.icon,
-                                size: 15,
-                                color: isSelected
-                                    ? theme.primary
-                                    : theme.mutedForeground,
-                              ),
-                            ),
-                            const SizedBox(width: 11),
-                          ],
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: theme.foreground,
-                                  ),
-                                ),
-                                if (item.subtitle != null) ...[
-                                  const SizedBox(height: 1.5),
-                                  Text(
-                                    item.subtitle!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: theme.mutedForeground,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          if (item.shortcut != null) ...[
-                            const SizedBox(width: 10),
-                            _KeyCap(label: item.shortcut!, theme: theme),
-                          ],
-                        ],
+          itemCount: _rows.length,
+          itemBuilder: (context, index) {
+            final row = _rows[index];
+            if (row.isHeader) {
+              return SizedBox(
+                height: row.height,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    10,
+                    row.isFirst ? 4 : 12,
+                    10,
+                    4,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      row.headerTitle!.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.75,
+                        color: theme.mutedForeground.withValues(alpha: 0.85),
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-        ],
-      ],
+                ),
+              );
+            }
+
+            final item = row.item!;
+            final flatIndex = row.flatIndex!;
+            return SizedBox(
+              height: row.height,
+              child: _CommandPaletteRow(
+                item: item,
+                flatIndex: flatIndex,
+                selectedIndexListenable: _selectedIndex,
+                theme: theme,
+                onHover: (event) => _handlePointerHover(flatIndex, event),
+                onTap: () => _triggerItem(item),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -583,7 +622,8 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
 
   Widget _buildFooterHints(BitsThemeData theme, int count) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      height: _footerHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       color: theme.secondary.withValues(alpha: theme.isDark ? 0.55 : 0.6),
       child: Row(
         children: [
@@ -615,11 +655,160 @@ class _BitsCommandPaletteState extends State<BitsCommandPalette> {
   }
 }
 
-class _PaletteSection {
-  const _PaletteSection({required this.title, required this.items});
+class _CommandPaletteRow extends StatelessWidget {
+  const _CommandPaletteRow({
+    required this.item,
+    required this.flatIndex,
+    required this.selectedIndexListenable,
+    required this.theme,
+    required this.onHover,
+    required this.onTap,
+  });
 
-  final String title;
-  final List<BitsCommandItem> items;
+  final BitsCommandItem item;
+  final int flatIndex;
+  final ValueNotifier<int> selectedIndexListenable;
+  final BitsThemeData theme;
+  final PointerHoverEventListener onHover;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onHover: onHover,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ValueListenableBuilder<int>(
+          valueListenable: selectedIndexListenable,
+          builder: (context, selectedIdx, _) {
+            final isSelected = selectedIdx == flatIndex;
+            return Container(
+              margin: const EdgeInsets.symmetric(vertical: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? theme.primary.withValues(
+                        alpha: theme.isDark ? 0.18 : 0.12,
+                      )
+                    : theme.primary.withValues(alpha: 0.0),
+                borderRadius: BorderRadius.circular(theme.radiusSm),
+                border: Border.all(
+                  color: isSelected
+                      ? theme.primary.withValues(alpha: 0.45)
+                      : theme.primary.withValues(alpha: 0.0),
+                ),
+              ),
+              child: Row(
+                children: [
+                  if (item.icon != null) ...[
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? theme.primary.withValues(alpha: 0.22)
+                            : theme.secondary,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: isSelected
+                              ? theme.primary.withValues(alpha: 0.4)
+                              : theme.border,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        item.icon,
+                        size: 15,
+                        color: isSelected
+                            ? theme.primary
+                            : theme.mutedForeground,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                  ],
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color: theme.foreground,
+                          ),
+                        ),
+                        if (item.subtitle != null) ...[
+                          const SizedBox(height: 1.5),
+                          Text(
+                            item.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.mutedForeground,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (item.shortcut != null) ...[
+                    const SizedBox(width: 10),
+                    _KeyCap(label: item.shortcut!, theme: theme),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _PaletteRow {
+  const _PaletteRow._({
+    required this.height,
+    this.headerTitle,
+    this.isFirst = false,
+    this.item,
+    this.flatIndex,
+  });
+
+  const _PaletteRow.header({
+    required String title,
+    required bool isFirst,
+    required double height,
+  }) : this._(
+          height: height,
+          headerTitle: title,
+          isFirst: isFirst,
+        );
+
+  const _PaletteRow.item({
+    required BitsCommandItem item,
+    required int flatIndex,
+    required double height,
+  }) : this._(
+          height: height,
+          item: item,
+          flatIndex: flatIndex,
+        );
+
+  final double height;
+  final String? headerTitle;
+  final bool isFirst;
+  final BitsCommandItem? item;
+  final int? flatIndex;
+
+  bool get isHeader => headerTitle != null;
 }
 
 class _KeyCap extends StatelessWidget {

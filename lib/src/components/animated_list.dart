@@ -76,15 +76,18 @@ class BitsAnimatedList<T> extends StatefulWidget {
 class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
-  late int _selectedIndex;
-  double _topGradientOpacity = 0.0;
-  double _bottomGradientOpacity = 1.0;
+  late final ValueNotifier<int> _selectedIndex;
+  final ValueNotifier<double> _topGradientOpacity = ValueNotifier<double>(0.0);
+  final ValueNotifier<double> _bottomGradientOpacity =
+      ValueNotifier<double>(1.0);
   final Map<int, GlobalKey> _rowKeys = {};
+  Offset? _lastPointerGlobalPos;
+  bool _isUserScrolling = false;
 
   @override
   void initState() {
     super.initState();
-    _selectedIndex = widget.initialSelectedIndex;
+    _selectedIndex = ValueNotifier<int>(widget.initialSelectedIndex);
     _scrollController.addListener(_updateGradientOpacities);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateGradientOpacities();
@@ -94,8 +97,8 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
   @override
   void didUpdateWidget(BitsAnimatedList<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_selectedIndex >= widget.items.length) {
-      _selectedIndex = widget.items.length - 1;
+    if (_selectedIndex.value >= widget.items.length) {
+      _selectedIndex.value = widget.items.length - 1;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateGradientOpacities();
@@ -108,6 +111,9 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
       ..removeListener(_updateGradientOpacities)
       ..dispose();
     _focusNode.dispose();
+    _selectedIndex.dispose();
+    _topGradientOpacity.dispose();
+    _bottomGradientOpacity.dispose();
     super.dispose();
   }
 
@@ -122,12 +128,11 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
         ? 0.0
         : (remaining / 48.0).clamp(0.0, 1.0);
 
-    if ((top - _topGradientOpacity).abs() > 0.02 ||
-        (bottom - _bottomGradientOpacity).abs() > 0.02) {
-      setState(() {
-        _topGradientOpacity = top;
-        _bottomGradientOpacity = bottom;
-      });
+    if ((top - _topGradientOpacity.value).abs() > 0.015) {
+      _topGradientOpacity.value = top;
+    }
+    if ((bottom - _bottomGradientOpacity.value).abs() > 0.015) {
+      _bottomGradientOpacity.value = bottom;
     }
   }
 
@@ -136,7 +141,7 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
@@ -148,7 +153,7 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
           _scrollController.position.maxScrollExtent;
       _scrollController.animateTo(
         estOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
       );
     }
@@ -164,22 +169,22 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
 
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowDown) {
-      final next = (_selectedIndex + 1).clamp(0, widget.items.length - 1);
-      setState(() => _selectedIndex = next);
+      final next = (_selectedIndex.value + 1).clamp(0, widget.items.length - 1);
+      _selectedIndex.value = next;
       _scrollToIndex(next);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) {
-      final prev = (_selectedIndex <= 0 ? 0 : _selectedIndex - 1);
-      setState(() => _selectedIndex = prev);
+      final prev = (_selectedIndex.value <= 0 ? 0 : _selectedIndex.value - 1);
+      _selectedIndex.value = prev;
       _scrollToIndex(prev);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      if (_selectedIndex >= 0 && _selectedIndex < widget.items.length) {
-        widget.onItemSelected
-            ?.call(widget.items[_selectedIndex], _selectedIndex);
+      final idx = _selectedIndex.value;
+      if (idx >= 0 && idx < widget.items.length) {
+        widget.onItemSelected?.call(widget.items[idx], idx);
         return KeyEventResult.handled;
       }
     }
@@ -193,39 +198,67 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
     final fadeColor = widget.gradientColor ?? theme.background;
     final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    final listView = ListView.separated(
-      controller: _scrollController,
-      padding: widget.padding,
-      itemCount: widget.items.length,
-      separatorBuilder: (_, _) => SizedBox(height: widget.itemSpacing),
-      itemBuilder: (context, index) {
-        final item = widget.items[index];
-        final isSelected = index == _selectedIndex;
-        return _AnimatedListRow(
-          key: _keyFor(index),
-          index: index,
-          reducedMotion: reducedMotion,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _selectedIndex = index),
-            child: GestureDetector(
-              onTap: () {
-                _focusNode.requestFocus();
-                setState(() => _selectedIndex = index);
-                widget.onItemSelected?.call(item, index);
-              },
-              child: widget.itemBuilder != null
-                  ? widget.itemBuilder!(context, item, index, isSelected)
-                  : _DefaultListTile(
-                      label: item.toString(),
-                      index: index,
-                      isSelected: isSelected,
-                      theme: theme,
-                    ),
-            ),
-          ),
-        );
+    final listView = NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification) {
+          _isUserScrolling = true;
+        } else if (notification is ScrollEndNotification) {
+          _isUserScrolling = false;
+        }
+        return false;
       },
+      child: RepaintBoundary(
+        child: ListView.separated(
+          controller: _scrollController,
+          padding: widget.padding,
+          itemCount: widget.items.length,
+          separatorBuilder: (_, _) => SizedBox(height: widget.itemSpacing),
+          itemBuilder: (context, index) {
+            final item = widget.items[index];
+            return _AnimatedListRow(
+              key: _keyFor(index),
+              index: index,
+              reducedMotion: reducedMotion,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                onHover: (event) {
+                  if (_isUserScrolling) return;
+                  final prev = _lastPointerGlobalPos;
+                  _lastPointerGlobalPos = event.position;
+                  if (prev != null &&
+                      (event.position - prev).distanceSquared < 2.25) {
+                    return;
+                  }
+                  if (_selectedIndex.value != index) {
+                    _selectedIndex.value = index;
+                  }
+                },
+                child: GestureDetector(
+                  onTap: () {
+                    _focusNode.requestFocus();
+                    _selectedIndex.value = index;
+                    widget.onItemSelected?.call(item, index);
+                  },
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _selectedIndex,
+                    builder: (context, selectedIdx, _) {
+                      final isSelected = index == selectedIdx;
+                      return widget.itemBuilder != null
+                          ? widget.itemBuilder!(context, item, index, isSelected)
+                          : _DefaultListTile(
+                              label: item.toString(),
+                              index: index,
+                              isSelected: isSelected,
+                              theme: theme,
+                            );
+                    },
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
 
     return Focus(
@@ -261,9 +294,12 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
                   top: 0,
                   height: 48,
                   child: IgnorePointer(
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
-                      opacity: _topGradientOpacity,
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _topGradientOpacity,
+                      builder: (context, opacity, child) => Opacity(
+                        opacity: opacity,
+                        child: child,
+                      ),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -285,9 +321,12 @@ class _BitsAnimatedListState<T> extends State<BitsAnimatedList<T>> {
                   bottom: 0,
                   height: 60,
                   child: IgnorePointer(
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
-                      opacity: _bottomGradientOpacity,
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _bottomGradientOpacity,
+                      builder: (context, opacity, child) => Opacity(
+                        opacity: opacity,
+                        child: child,
+                      ),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(

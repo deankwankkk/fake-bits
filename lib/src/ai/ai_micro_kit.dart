@@ -1654,10 +1654,12 @@ class AiSlashCommandPalette extends StatefulWidget {
 class _AiSlashCommandPaletteState extends State<AiSlashCommandPalette> {
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final ValueNotifier<int> _activeIndex = ValueNotifier<int>(0);
 
   String _query = '';
   AiSlashCategory? _selectedCategory;
-  int _activeIndex = 0;
+  Offset? _lastPointerGlobalPos;
+  bool _isUserScrolling = false;
 
   List<AiSlashCommand> get _sourceCommands =>
       widget.commands ?? AiSlashCommand.defaultCommands;
@@ -1686,9 +1688,9 @@ class _AiSlashCommandPaletteState extends State<AiSlashCommandPalette> {
 
   void _onQueryChanged() {
     if (!mounted) return;
+    _activeIndex.value = 0;
     setState(() {
       _query = _searchCtrl.text;
-      _activeIndex = 0;
     });
   }
 
@@ -1698,6 +1700,7 @@ class _AiSlashCommandPaletteState extends State<AiSlashCommandPalette> {
       ..removeListener(_onQueryChanged)
       ..dispose();
     _searchFocus.dispose();
+    _activeIndex.dispose();
     super.dispose();
   }
 
@@ -1723,8 +1726,6 @@ class _AiSlashCommandPaletteState extends State<AiSlashCommandPalette> {
     final theme = BitsTheme.of(context);
     final ai = AiNeuralColors.of(theme);
     final matches = _filteredCommands;
-    final safeActiveIndex =
-        matches.isEmpty ? -1 : _activeIndex.clamp(0, matches.length - 1);
 
     final bg = Color.lerp(
       theme.surface,
@@ -1793,8 +1794,10 @@ class _AiSlashCommandPaletteState extends State<AiSlashCommandPalette> {
                       controller: _searchCtrl,
                       focusNode: _searchFocus,
                       onSubmitted: (_) {
-                        if (safeActiveIndex >= 0) {
-                          _triggerSelect(matches[safeActiveIndex]);
+                        if (matches.isNotEmpty) {
+                          final idx = _activeIndex.value
+                              .clamp(0, matches.length - 1);
+                          _triggerSelect(matches[idx]);
                         }
                       },
                       style: TextStyle(
@@ -1843,20 +1846,20 @@ class _AiSlashCommandPaletteState extends State<AiSlashCommandPalette> {
                       label: 'All',
                       selected: _selectedCategory == null,
                       accent: theme.primary,
-                      onTap: () => setState(() {
-                        _selectedCategory = null;
-                        _activeIndex = 0;
-                      }),
+                      onTap: () {
+                        _activeIndex.value = 0;
+                        setState(() => _selectedCategory = null);
+                      },
                     ),
                     for (final category in AiSlashCategory.values)
                       _SlashCategoryPill(
                         label: category.label,
                         selected: _selectedCategory == category,
                         accent: _categoryAccent(category, theme, ai),
-                        onTap: () => setState(() {
-                          _selectedCategory = category;
-                          _activeIndex = 0;
-                        }),
+                        onTap: () {
+                          _activeIndex.value = 0;
+                          setState(() => _selectedCategory = category);
+                        },
                       ),
                   ],
                 ),
@@ -1885,29 +1888,50 @@ class _AiSlashCommandPaletteState extends State<AiSlashCommandPalette> {
                         ),
                       ),
                     )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(7),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (int i = 0; i < matches.length; i++)
-                            _SlashCommandRow(
+                  : RepaintBoundary(
+                      child: NotificationListener<ScrollNotification>(
+                        onNotification: (n) {
+                          if (n is ScrollStartNotification) {
+                            _isUserScrolling = true;
+                          } else if (n is ScrollEndNotification) {
+                            _isUserScrolling = false;
+                          }
+                          return false;
+                        },
+                        child: SizedBox(
+                          height: math.min(
+                            matches.length * 58.0 + 14.0,
+                            widget.maxHeight,
+                          ),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(7),
+                            itemCount: matches.length,
+                            itemBuilder: (context, i) => _SlashCommandRow(
                               command: matches[i],
+                              index: i,
+                              activeIndexListenable: _activeIndex,
                               accent: _categoryAccent(
                                 matches[i].category,
                                 theme,
                                 ai,
                               ),
-                              highlighted: i == safeActiveIndex,
-                              onHover: () {
-                                if (_activeIndex != i) {
-                                  setState(() => _activeIndex = i);
+                              onHover: (event) {
+                                if (_isUserScrolling) return;
+                                final prev = _lastPointerGlobalPos;
+                                _lastPointerGlobalPos = event.position;
+                                if (prev != null &&
+                                    (event.position - prev).distanceSquared <
+                                        2.25) {
+                                  return;
+                                }
+                                if (_activeIndex.value != i) {
+                                  _activeIndex.value = i;
                                 }
                               },
                               onTap: () => _triggerSelect(matches[i]),
                             ),
-                        ],
+                          ),
+                        ),
                       ),
                     ),
             ),
@@ -2033,16 +2057,18 @@ class _SlashCategoryPillState extends State<_SlashCategoryPill> {
 class _SlashCommandRow extends StatelessWidget {
   const _SlashCommandRow({
     required this.command,
+    required this.index,
+    required this.activeIndexListenable,
     required this.accent,
-    required this.highlighted,
     required this.onHover,
     required this.onTap,
   });
 
   final AiSlashCommand command;
+  final int index;
+  final ValueNotifier<int> activeIndexListenable;
   final Color accent;
-  final bool highlighted;
-  final VoidCallback onHover;
+  final PointerHoverEventListener onHover;
   final VoidCallback onTap;
 
   @override
@@ -2051,119 +2077,125 @@ class _SlashCommandRow extends StatelessWidget {
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    final rowBg = highlighted
-        ? accent.withValues(alpha: theme.isDark ? 0.14 : 0.09)
-        : theme.surface.withValues(alpha: 0.0);
-
-    final rowBorder = highlighted
-        ? accent.withValues(alpha: theme.isDark ? 0.45 : 0.34)
-        : theme.border.withValues(alpha: 0.0);
-
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => onHover(),
+      onHover: onHover,
       child: GestureDetector(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 130),
-          margin: const EdgeInsets.only(bottom: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-          decoration: BoxDecoration(
-            color: rowBg,
-            borderRadius: theme.borderRadiusMd,
-            border: Border.all(color: rowBorder),
-          ),
-          child: Row(
-            children: [
-              // Luminous icon tile
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: accent.withValues(
-                    alpha: highlighted
-                        ? (theme.isDark ? 0.24 : 0.16)
-                        : (theme.isDark ? 0.14 : 0.10),
-                  ),
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(
-                    color: accent.withValues(
-                      alpha: theme.isDark ? 0.36 : 0.24,
-                    ),
-                  ),
-                ),
-                child: Icon(command.icon, size: 15, color: accent),
+        child: ValueListenableBuilder<int>(
+          valueListenable: activeIndexListenable,
+          builder: (context, activeIdx, _) {
+            final highlighted = activeIdx == index;
+            final rowBg = highlighted
+                ? accent.withValues(alpha: theme.isDark ? 0.14 : 0.09)
+                : theme.surface.withValues(alpha: 0.0);
+
+            final rowBorder = highlighted
+                ? accent.withValues(alpha: theme.isDark ? 0.45 : 0.34)
+                : theme.border.withValues(alpha: 0.0);
+
+            return AnimatedContainer(
+              duration: disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 130),
+              margin: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+              decoration: BoxDecoration(
+                color: rowBg,
+                borderRadius: theme.borderRadiusMd,
+                border: Border.all(color: rowBorder),
               ),
-              const SizedBox(width: 9),
-              // Title & description
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            command.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: theme.foreground,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+              child: Row(
+                children: [
+                  // Luminous icon tile
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(
+                        alpha: highlighted
+                            ? (theme.isDark ? 0.24 : 0.16)
+                            : (theme.isDark ? 0.14 : 0.10),
+                      ),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: accent.withValues(
+                          alpha: theme.isDark ? 0.36 : 0.24,
                         ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5.5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(
-                              alpha: theme.isDark ? 0.16 : 0.10,
+                      ),
+                    ),
+                    child: Icon(command.icon, size: 15, color: accent),
+                  ),
+                  const SizedBox(width: 9),
+                  // Title & description
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                command.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: theme.foreground,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            command.category.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5.5,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accent.withValues(
+                                  alpha: theme.isDark ? 0.16 : 0.10,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                command.category.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: accent,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          command.description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: theme.mutedForeground,
+                            fontSize: 11,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      command.description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: theme.mutedForeground,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Shortcut keycap badge
+                  _KeycapHint(
+                    text: command.shortcut ?? command.command,
+                    accent: highlighted ? accent : null,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              // Shortcut keycap badge
-              _KeycapHint(
-                text: command.shortcut ?? command.command,
-                accent: highlighted ? accent : null,
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

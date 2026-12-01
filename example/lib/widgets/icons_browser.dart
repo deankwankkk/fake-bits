@@ -180,29 +180,37 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
     final icons = _filteredIcons;
 
     if (!splitLayout) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeader(theme, i18n),
-            const SizedBox(height: 18),
-            _buildFilterBar(theme, i18n),
-            const SizedBox(height: 16),
-            _buildCategoryRow(theme, i18n),
-            const SizedBox(height: 20),
-            Container(
-              decoration: BoxDecoration(
-                color: theme.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: theme.border),
+      return CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(theme, i18n),
+                  const SizedBox(height: 18),
+                  _buildFilterBar(theme, i18n),
+                  const SizedBox(height: 16),
+                  _buildCategoryRow(theme, i18n),
+                  const SizedBox(height: 20),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: theme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: theme.border),
+                    ),
+                    child: _buildInspectorContent(theme, i18n, embedded: true),
+                  ),
+                ],
               ),
-              child: _buildInspectorContent(theme, i18n, embedded: true),
             ),
-            const SizedBox(height: 22),
-            _buildIconGrid(theme, i18n, icons, shrinkWrap: true),
-          ],
-        ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 48),
+            sliver: _buildIconGridSliver(theme, i18n, icons),
+          ),
+        ],
       );
     }
 
@@ -210,20 +218,30 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(32, 28, 28, 64),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(theme, i18n),
-                const SizedBox(height: 20),
-                _buildFilterBar(theme, i18n),
-                const SizedBox(height: 14),
-                _buildCategoryRow(theme, i18n),
-                const SizedBox(height: 18),
-                _buildResultsMeta(theme, i18n, icons.length),
-                const SizedBox(height: 14),
-                _buildIconGrid(theme, i18n, icons, shrinkWrap: true),
+          child: RepaintBoundary(
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(32, 28, 28, 14),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(theme, i18n),
+                        const SizedBox(height: 20),
+                        _buildFilterBar(theme, i18n),
+                        const SizedBox(height: 14),
+                        _buildCategoryRow(theme, i18n),
+                        const SizedBox(height: 18),
+                        _buildResultsMeta(theme, i18n, icons.length),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(32, 0, 28, 64),
+                  sliver: _buildIconGridSliver(theme, i18n, icons),
+                ),
               ],
             ),
           ),
@@ -425,57 +443,58 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
     );
   }
 
-  Widget _buildIconGrid(
+  Widget _buildIconGridSliver(
     BitsThemeData theme,
     SiteI18n i18n,
-    List<BitsIconData> icons, {
-    required bool shrinkWrap,
-  }) {
+    List<BitsIconData> icons,
+  ) {
     if (icons.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
-        decoration: BoxDecoration(
-          color: theme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: theme.border),
-        ),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BitsIcon(
-              BitsIcons.search,
-              size: 40,
-              style: _style,
-              primaryColor: _primaryOverride,
-              secondaryColor: _secondaryColor,
-              trigger: BitsIconTrigger.loop,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              i18n.pick('No matching icons found', '未找到匹配的图标'),
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: theme.foreground,
+      return SliverToBoxAdapter(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+          decoration: BoxDecoration(
+            color: theme.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.border),
+          ),
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BitsIcon(
+                BitsIcons.search,
+                size: 40,
+                style: _style,
+                primaryColor: _primaryOverride,
+                secondaryColor: _secondaryColor,
+                trigger: BitsIconTrigger.loop,
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              i18n.pick(
-                'Try clearing the search query or switching category.',
-                '请尝试清空搜索词或切换其他分类。',
+              const SizedBox(height: 12),
+              Text(
+                i18n.pick('No matching icons found', '未找到匹配的图标'),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: theme.foreground,
+                ),
               ),
-              style: TextStyle(fontSize: 12.5, color: theme.mutedForeground),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                i18n.pick(
+                  'Try clearing the search query or switching category.',
+                  '请尝试清空搜索词或切换其他分类。',
+                ),
+                style: TextStyle(fontSize: 12.5, color: theme.mutedForeground),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    return LayoutBuilder(
+    return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final w = constraints.maxWidth;
+        final w = constraints.crossAxisExtent;
         final cols = w >= 860
             ? 6
             : w >= 680
@@ -485,37 +504,40 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
                     : w >= 340
                         ? 3
                         : 2;
-        return GridView.builder(
-          shrinkWrap: shrinkWrap,
-          physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
-          itemCount: icons.length,
+        return SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: cols,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
             childAspectRatio: 1.0,
           ),
-          itemBuilder: (context, index) {
-            final icon = icons[index];
-            final selected = icon.id == _selected.id;
-            return _IconGridTile(
-              key: ValueKey('${icon.id}_$_replayAllSeed'),
-              icon: icon,
-              selected: selected,
-              isZh: i18n.isZh,
-              style: _style,
-              stroke: _stroke,
-              trigger: _replayAllSeed > 0 && _trigger == BitsIconTrigger.hover
-                  ? BitsIconTrigger.hover
-                  : _trigger,
-              iconSize: _previewSize.clamp(24.0, 52.0),
-              speed: _speed,
-              primaryColor: _primaryOverride,
-              secondaryColor: _secondaryColor,
-              autoPlayOnce: _replayAllSeed > 0,
-              onSelect: () => _selectIcon(icon),
-            );
-          },
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              final icon = icons[index];
+              final selected = icon.id == _selected.id;
+              return RepaintBoundary(
+                child: _IconGridTile(
+                  key: ValueKey('${icon.id}_$_replayAllSeed'),
+                  icon: icon,
+                  selected: selected,
+                  isZh: i18n.isZh,
+                  style: _style,
+                  stroke: _stroke,
+                  trigger:
+                      _replayAllSeed > 0 && _trigger == BitsIconTrigger.hover
+                          ? BitsIconTrigger.hover
+                          : _trigger,
+                  iconSize: _previewSize.clamp(24.0, 52.0),
+                  speed: _speed,
+                  primaryColor: _primaryOverride,
+                  secondaryColor: _secondaryColor,
+                  autoPlayOnce: _replayAllSeed > 0,
+                  onSelect: () => _selectIcon(icon),
+                ),
+              );
+            },
+            childCount: icons.length,
+          ),
         );
       },
     );

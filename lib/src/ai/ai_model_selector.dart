@@ -418,68 +418,100 @@ class _AiModelSelectorState extends State<AiModelSelector>
                                           ),
                                         ),
                                       )
-                                    : ListView(
-                                        shrinkWrap: true,
-                                        padding: const EdgeInsets.all(6),
-                                        children: [
-                                          for (final entry
-                                              in grouped.entries) ...[
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.fromLTRB(
-                                                8,
-                                                8,
-                                                8,
-                                                4,
+                                    : RepaintBoundary(
+                                        child: Builder(
+                                          builder: (context) {
+                                            final rows = <Object>[
+                                              for (final entry
+                                                  in grouped.entries) ...[
+                                                entry.key,
+                                                ...entry.value,
+                                              ],
+                                            ];
+                                            final modelCount =
+                                                rows.length - grouped.length;
+                                            return SizedBox(
+                                              height: math.min(
+                                                grouped.length * 28.0 +
+                                                    modelCount * 64.0 +
+                                                    12.0,
+                                                290.0,
                                               ),
-                                              child: Row(
-                                                children: [
-                                                  Container(
-                                                    width: 5,
-                                                    height: 5,
-                                                    decoration: BoxDecoration(
-                                                      color: ai.violet,
-                                                      shape: BoxShape.circle,
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color: ai.violet
-                                                              .withValues(
-                                                            alpha: 0.55,
-                                                          ),
-                                                          blurRadius: 4,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Flexible(
-                                                    child: Text(
-                                                      entry.key.toUpperCase(),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: TextStyle(
-                                                        color: theme
-                                                            .mutedForeground,
-                                                        fontSize: 10,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        letterSpacing: 0.85,
+                                              child: ListView.builder(
+                                                padding:
+                                                    const EdgeInsets.all(6),
+                                                itemCount: rows.length,
+                                                itemBuilder: (context, idx) {
+                                                  final row = rows[idx];
+                                                  if (row is String) {
+                                                    return Padding(
+                                                      padding: const EdgeInsets
+                                                          .fromLTRB(
+                                                        8,
+                                                        8,
+                                                        8,
+                                                        4,
                                                       ),
-                                                    ),
-                                                  ),
-                                                ],
+                                                      child: Row(
+                                                        children: [
+                                                          Container(
+                                                            width: 5,
+                                                            height: 5,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: ai.violet,
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                              boxShadow: [
+                                                                BoxShadow(
+                                                                  color: ai
+                                                                      .violet
+                                                                      .withValues(
+                                                                    alpha: 0.55,
+                                                                  ),
+                                                                  blurRadius: 4,
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                              width: 6),
+                                                          Flexible(
+                                                            child: Text(
+                                                              row.toUpperCase(),
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: TextStyle(
+                                                                color: theme
+                                                                    .mutedForeground,
+                                                                fontSize: 10,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                letterSpacing:
+                                                                    0.85,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    );
+                                                  }
+                                                  final model =
+                                                      row as AiModelOption;
+                                                  return _ModelOptionTile(
+                                                    model: model,
+                                                    selected: model.id ==
+                                                        widget.selectedId,
+                                                    onTap: () => _select(model),
+                                                  );
+                                                },
                                               ),
-                                            ),
-                                            for (final model in entry.value)
-                                              _ModelOptionTile(
-                                                model: model,
-                                                selected: model.id ==
-                                                    widget.selectedId,
-                                                onTap: () => _select(model),
-                                              ),
-                                          ],
-                                        ],
+                                            );
+                                          },
+                                        ),
                                       ),
                               ),
                             ],

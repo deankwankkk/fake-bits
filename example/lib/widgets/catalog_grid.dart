@@ -455,34 +455,16 @@ class _CatalogVisualCardState extends State<_CatalogVisualCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          d.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                            color: theme.foreground,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      AnimatedSlide(
-                        offset: _hovered
-                            ? const Offset(0.12, -0.12)
-                            : Offset.zero,
-                        duration: const Duration(milliseconds: 160),
-                        child: Icon(
-                          Icons.arrow_outward_rounded,
-                          size: 15,
-                          color: _hovered ? pal.primary : theme.mutedForeground,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    d.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                      color: theme.foreground,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(

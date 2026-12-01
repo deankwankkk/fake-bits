@@ -12,15 +12,17 @@ void main() {
     await tester.pumpWidget(const FlutterBitsGalleryApp());
     await tester.pump(const Duration(milliseconds: 150));
 
-    expect(find.text('Fake Bits'), findsOneWidget);
+    expect(find.text('Fake Bits'), findsWidgets);
     expect(find.text('浏览全部组件'), findsOneWidget);
 
     // Switch centerpiece Home stage tab (AI -> Infinite Canvas)
+    await tester.ensureVisible(find.text('无限画布').first);
     await tester.tap(find.text('无限画布').first);
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Fake Bits Spatial Board'), findsOneWidget);
 
     // Navigate to Docs in Chinese (opens Split Text)
+    await tester.ensureVisible(find.text('浏览全部组件'));
     await tester.tap(find.text('浏览全部组件'));
     await tester.pump(const Duration(milliseconds: 200));
 

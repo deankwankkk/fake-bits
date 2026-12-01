@@ -36,7 +36,7 @@ class FlutterBitsGalleryApp extends StatefulWidget {
 
 class _FlutterBitsGalleryAppState extends State<FlutterBitsGalleryApp> {
   BitsColorPreset _preset = BitsColorPreset.vercel;
-  bool _dark = false;
+  bool _dark = true;
   BitsLocale _locale = BitsLocale.zh;
 
   void _selectPreset(BitsColorPreset next) {

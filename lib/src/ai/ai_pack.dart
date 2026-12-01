@@ -7,4 +7,5 @@ export 'ai_streaming_text.dart';
 export 'ai_suggestion_chips.dart';
 export 'ai_thinking_block.dart';
 export 'ai_tool_call_card.dart';
+export 'ai_visual_effects.dart';
 export 'ai_voice_waveform.dart';

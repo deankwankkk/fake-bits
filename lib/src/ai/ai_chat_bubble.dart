@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/bits_theme.dart';
+import 'ai_visual_effects.dart';
 
 /// Role of a message rendered by [AiChatBubble].
 enum AiMessageRole {
@@ -35,9 +36,9 @@ class AiCitation {
   final int? index;
 }
 
-/// User & Assistant AI chat message bubble with avatar, sender metadata,
-/// timestamp, citation chips, 1-click copy with checkmark feedback, regenerate,
-/// and thumbs up/down feedback actions.
+/// User & Assistant AI chat message bubble with living holographic prism orb
+/// avatar, glowing model badge, neural hairline assistant card, Perplexity-style
+/// citation chips, and a floating glass action micro-dock.
 class AiChatBubble extends StatefulWidget {
   const AiChatBubble({
     super.key,
@@ -125,6 +126,7 @@ class _AiChatBubbleState extends State<AiChatBubble> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final isUser = widget.role == AiMessageRole.user;
     final isSystem = widget.role == AiMessageRole.system;
     final shouldShowActions =
@@ -136,9 +138,15 @@ class _AiChatBubbleState extends State<AiChatBubble> {
           constraints: BoxConstraints(maxWidth: widget.maxWidth),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: theme.surfaceElevated,
+            color: Color.lerp(
+              theme.surfaceElevated,
+              ai.surfaceTint,
+              theme.isDark ? 0.55 : 0.45,
+            ),
             borderRadius: theme.borderRadiusSm,
-            border: Border.all(color: theme.border),
+            border: Border.all(
+              color: ai.cyan.withValues(alpha: theme.isDark ? 0.24 : 0.18),
+            ),
           ),
           child: widget.child ??
               Text(
@@ -154,7 +162,174 @@ class _AiChatBubbleState extends State<AiChatBubble> {
       );
     }
 
-    final avatarWidget = widget.avatar ?? _DefaultAvatar(role: widget.role);
+    final avatarWidget = widget.avatar ??
+        _DefaultAvatar(
+          role: widget.role,
+          isStreaming: widget.isStreaming,
+        );
+
+    final bubbleRadius = BorderRadius.only(
+      topLeft: Radius.circular(isUser ? theme.radiusLg : theme.radiusSm),
+      topRight: Radius.circular(isUser ? theme.radiusSm : theme.radiusLg),
+      bottomLeft: Radius.circular(theme.radiusLg),
+      bottomRight: Radius.circular(theme.radiusLg),
+    );
+
+    final innerContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.child != null)
+          widget.child!
+        else
+          SelectableText(
+            widget.content!,
+            style: TextStyle(
+              color: theme.foreground,
+              fontSize: 14,
+              height: 1.55,
+              letterSpacing: -0.1,
+            ),
+          ),
+        if (widget.citations.isNotEmpty) ...[
+          const SizedBox(height: 11),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < widget.citations.length; i++)
+                _CitationChip(
+                  citation: widget.citations[i],
+                  displayIndex: widget.citations[i].index ?? (i + 1),
+                  onTap: widget.onCitationTap != null
+                      ? () => widget.onCitationTap!(widget.citations[i])
+                      : null,
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+
+    final Widget bubbleCard;
+    if (isUser) {
+      final innerUserRadius = BorderRadius.only(
+        topLeft: Radius.circular((theme.radiusLg - 1).clamp(0.0, 999.0)),
+        topRight: Radius.circular((theme.radiusSm - 1).clamp(0.0, 999.0)),
+        bottomLeft: Radius.circular((theme.radiusLg - 1).clamp(0.0, 999.0)),
+        bottomRight: Radius.circular((theme.radiusLg - 1).clamp(0.0, 999.0)),
+      );
+      final userSurfaceTop = Color.lerp(
+        theme.surfaceElevated,
+        ai.surfaceTint,
+        theme.isDark ? 0.50 : 0.55,
+      )!;
+      final userSurfaceBottom = Color.lerp(
+        theme.surface,
+        theme.surfaceElevated,
+        theme.isDark ? 0.65 : 0.85,
+      )!;
+
+      bubbleCard = Container(
+        padding: const EdgeInsets.all(1),
+        decoration: BoxDecoration(
+          borderRadius: bubbleRadius,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              ai.cyan.withValues(alpha: theme.isDark ? 0.44 : 0.34),
+              ai.violet.withValues(alpha: theme.isDark ? 0.36 : 0.26),
+              theme.borderStrong.withValues(alpha: theme.isDark ? 0.70 : 0.55),
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: ai.glow.withValues(alpha: theme.isDark ? 0.12 : 0.07),
+              blurRadius: 14,
+              spreadRadius: -4,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: innerUserRadius,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [userSurfaceTop, userSurfaceBottom],
+            ),
+          ),
+          child: innerContent,
+        ),
+      );
+    } else {
+      final assistantSurface = Color.lerp(
+        theme.surface,
+        ai.surfaceTint,
+        theme.isDark ? 0.68 : 0.52,
+      )!;
+
+      bubbleCard = Container(
+        decoration: BoxDecoration(
+          color: assistantSurface.withValues(alpha: theme.isDark ? 0.92 : 0.96),
+          borderRadius: bubbleRadius,
+          border: Border.all(
+            color: widget.isStreaming
+                ? ai.cyan.withValues(alpha: theme.isDark ? 0.42 : 0.34)
+                : Color.lerp(
+                    theme.border,
+                    ai.violet,
+                    theme.isDark ? 0.16 : 0.12,
+                  )!,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: ai.glow.withValues(
+                alpha: widget.isStreaming
+                    ? (theme.isDark ? 0.18 : 0.10)
+                    : (theme.isDark ? 0.10 : 0.05),
+              ),
+              blurRadius: widget.isStreaming ? 20 : 14,
+              spreadRadius: -4,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: bubbleRadius,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12.5, 14, 11.5),
+                child: innerContent,
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 1.5,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        ai.cyan.withValues(alpha: theme.isDark ? 0.92 : 0.80),
+                        ai.violet.withValues(alpha: theme.isDark ? 0.90 : 0.78),
+                        ai.emerald.withValues(
+                          alpha: theme.isDark ? 0.85 : 0.72,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     final bubbleBody = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: widget.maxWidth),
@@ -167,46 +342,37 @@ class _AiChatBubbleState extends State<AiChatBubble> {
               widget.timestamp != null ||
               widget.modelTag != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 5),
+              padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (widget.senderName != null)
-                    Text(
-                      widget.senderName!,
-                      style: TextStyle(
-                        color: theme.foreground,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                  if (widget.modelTag != null) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.surfaceElevated,
-                        borderRadius: BorderRadius.circular(theme.radiusSm),
-                        border: Border.all(color: theme.border),
-                      ),
+                    Flexible(
                       child: Text(
-                        widget.modelTag!,
+                        widget.senderName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: theme.mutedForeground,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
+                          color: theme.foreground,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.1,
                         ),
                       ),
                     ),
+                  if (widget.modelTag != null) ...[
+                    if (widget.senderName != null) const SizedBox(width: 6),
+                    Flexible(
+                      child: _ModelTagBadge(label: widget.modelTag!),
+                    ),
                   ],
                   if (widget.timestamp != null) ...[
-                    const SizedBox(width: 6),
+                    if (widget.senderName != null || widget.modelTag != null)
+                      const SizedBox(width: 6),
                     Text(
                       widget.timestamp!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: theme.mutedForeground,
                         fontSize: 11,
@@ -216,97 +382,76 @@ class _AiChatBubbleState extends State<AiChatBubble> {
                 ],
               ),
             ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: isUser ? theme.surfaceElevated : theme.surface,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(isUser ? theme.radiusLg : theme.radiusSm),
-                topRight:
-                    Radius.circular(isUser ? theme.radiusSm : theme.radiusLg),
-                bottomLeft: Radius.circular(theme.radiusLg),
-                bottomRight: Radius.circular(theme.radiusLg),
-              ),
-              border: Border.all(
-                color: isUser ? theme.borderStrong : theme.border,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.child != null)
-                  widget.child!
-                else
-                  SelectableText(
-                    widget.content!,
-                    style: TextStyle(
-                      color: theme.foreground,
-                      fontSize: 14,
-                      height: 1.55,
-                      letterSpacing: -0.1,
+          bubbleCard,
+          if (shouldShowActions && !widget.isStreaming) ...[
+            const SizedBox(height: 7),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              decoration: BoxDecoration(
+                color: Color.lerp(
+                  theme.surfaceElevated,
+                  ai.surfaceTint,
+                  theme.isDark ? 0.55 : 0.45,
+                )!
+                    .withValues(alpha: theme.isDark ? 0.82 : 0.90),
+                borderRadius: BorderRadius.circular(theme.radiusMd),
+                border: Border.all(
+                  color: Color.lerp(
+                    theme.border,
+                    ai.cyan,
+                    theme.isDark ? 0.16 : 0.12,
+                  )!,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: ai.glow.withValues(
+                      alpha: theme.isDark ? 0.10 : 0.05,
                     ),
-                  ),
-                if (widget.citations.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (var i = 0; i < widget.citations.length; i++)
-                        _CitationChip(
-                          citation: widget.citations[i],
-                          displayIndex: widget.citations[i].index ?? (i + 1),
-                          onTap: widget.onCitationTap != null
-                              ? () => widget.onCitationTap!(widget.citations[i])
-                              : null,
-                        ),
-                    ],
+                    blurRadius: 10,
+                    spreadRadius: -3,
+                    offset: const Offset(0, 3),
                   ),
                 ],
-              ],
-            ),
-          ),
-          if (shouldShowActions && !widget.isStreaming) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _BubbleActionButton(
-                  icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
-                  label: _copied ? 'Copied' : null,
-                  active: _copied,
-                  activeColor: theme.success,
-                  tooltip: 'Copy response',
-                  onTap: _handleCopy,
-                ),
-                if (widget.onRegenerate != null)
+              ),
+              child: Wrap(
+                spacing: 2,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
                   _BubbleActionButton(
-                    icon: Icons.refresh_rounded,
-                    tooltip: 'Regenerate',
-                    onTap: widget.onRegenerate!,
+                    icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+                    label: _copied ? 'Copied' : null,
+                    active: _copied,
+                    activeColor: theme.success,
+                    tooltip: 'Copy response',
+                    onTap: _handleCopy,
                   ),
-                _BubbleActionButton(
-                  icon: _activeFeedback == AiMessageFeedback.helpful
-                      ? Icons.thumb_up_rounded
-                      : Icons.thumb_up_outlined,
-                  active: _activeFeedback == AiMessageFeedback.helpful,
-                  activeColor: theme.success,
-                  tooltip: 'Helpful',
-                  onTap: () => _setFeedback(AiMessageFeedback.helpful),
-                ),
-                _BubbleActionButton(
-                  icon: _activeFeedback == AiMessageFeedback.unhelpful
-                      ? Icons.thumb_down_rounded
-                      : Icons.thumb_down_outlined,
-                  active: _activeFeedback == AiMessageFeedback.unhelpful,
-                  activeColor: theme.destructive,
-                  tooltip: 'Not helpful',
-                  onTap: () => _setFeedback(AiMessageFeedback.unhelpful),
-                ),
-              ],
+                  if (widget.onRegenerate != null)
+                    _BubbleActionButton(
+                      icon: Icons.refresh_rounded,
+                      tooltip: 'Regenerate',
+                      onTap: widget.onRegenerate!,
+                    ),
+                  _BubbleActionButton(
+                    icon: _activeFeedback == AiMessageFeedback.helpful
+                        ? Icons.thumb_up_rounded
+                        : Icons.thumb_up_outlined,
+                    active: _activeFeedback == AiMessageFeedback.helpful,
+                    activeColor: theme.success,
+                    tooltip: 'Helpful',
+                    onTap: () => _setFeedback(AiMessageFeedback.helpful),
+                  ),
+                  _BubbleActionButton(
+                    icon: _activeFeedback == AiMessageFeedback.unhelpful
+                        ? Icons.thumb_down_rounded
+                        : Icons.thumb_down_outlined,
+                    active: _activeFeedback == AiMessageFeedback.unhelpful,
+                    activeColor: theme.destructive,
+                    tooltip: 'Not helpful',
+                    onTap: () => _setFeedback(AiMessageFeedback.unhelpful),
+                  ),
+                ],
+              ),
             ),
           ],
         ],
@@ -332,31 +477,137 @@ class _AiChatBubbleState extends State<AiChatBubble> {
   }
 }
 
-class _DefaultAvatar extends StatelessWidget {
-  const _DefaultAvatar({required this.role});
+class _ModelTagBadge extends StatelessWidget {
+  const _ModelTagBadge({required this.label});
 
-  final AiMessageRole role;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
-    final isAssistant = role == AiMessageRole.assistant;
+    final ai = AiNeuralColors.of(theme);
 
     return Container(
-      width: 30,
-      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: isAssistant ? theme.primary : theme.surfaceElevated,
-        borderRadius: BorderRadius.circular(theme.radiusSm + 1),
-        border: Border.all(
-          color: isAssistant ? Colors.transparent : theme.border,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            ai.cyan.withValues(alpha: theme.isDark ? 0.18 : 0.12),
+            ai.violet.withValues(alpha: theme.isDark ? 0.16 : 0.10),
+          ],
         ),
+        borderRadius: BorderRadius.circular(theme.radiusSm),
+        border: Border.all(
+          color: ai.cyan.withValues(alpha: theme.isDark ? 0.42 : 0.34),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: ai.cyan.withValues(alpha: theme.isDark ? 0.18 : 0.10),
+            blurRadius: 8,
+            spreadRadius: -1,
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 5.5,
+            height: 5.5,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [ai.cyan, ai.violet]),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: ai.cyan.withValues(alpha: 0.85),
+                  blurRadius: 5,
+                  spreadRadius: 0.5,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: theme.foreground,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DefaultAvatar extends StatelessWidget {
+  const _DefaultAvatar({
+    required this.role,
+    required this.isStreaming,
+  });
+
+  final AiMessageRole role;
+  final bool isStreaming;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
+    final isAssistant = role == AiMessageRole.assistant;
+
+    if (isAssistant) {
+      return AiPrismOrb(
+        size: 32,
+        active: isStreaming,
+        speaking: isStreaming,
+      );
+    }
+
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(
+              theme.surfaceElevated,
+              ai.surfaceTint,
+              theme.isDark ? 0.5 : 0.4,
+            )!,
+            theme.surface,
+          ],
+        ),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Color.lerp(
+            theme.borderStrong,
+            ai.violet,
+            theme.isDark ? 0.25 : 0.18,
+          )!,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: ai.glow.withValues(alpha: theme.isDark ? 0.10 : 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       alignment: Alignment.center,
       child: Icon(
-        isAssistant ? Icons.auto_awesome_rounded : Icons.person_outline_rounded,
-        size: 15,
-        color: isAssistant ? theme.primaryForeground : theme.foreground,
+        Icons.person_outline_rounded,
+        size: 16,
+        color: theme.foreground,
       ),
     );
   }
@@ -383,8 +634,20 @@ class _CitationChipState extends State<_CitationChip> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+    final baseBg = Color.lerp(
+      theme.surfaceElevated,
+      ai.surfaceTint,
+      theme.isDark ? 0.55 : 0.45,
+    )!;
+    final hoverBg = Color.lerp(
+      baseBg,
+      ai.cyan,
+      theme.isDark ? 0.14 : 0.09,
+    )!;
 
     return MouseRegion(
       cursor: widget.onTap != null
@@ -398,32 +661,59 @@ class _CitationChipState extends State<_CitationChip> {
         child: AnimatedContainer(
           duration: disableAnimations
               ? Duration.zero
-              : const Duration(milliseconds: 140),
-          padding: const EdgeInsets.fromLTRB(5, 4, 8, 4),
+              : const Duration(milliseconds: 150),
+          padding: const EdgeInsets.fromLTRB(5, 4, 9, 4),
           decoration: BoxDecoration(
-            color: _hovered ? theme.surfaceHover : theme.surfaceElevated,
-            borderRadius: theme.borderRadiusSm,
+            color: _hovered ? hoverBg : baseBg,
+            borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: _hovered ? theme.borderStrong : theme.border,
+              color: _hovered
+                  ? ai.cyan.withValues(alpha: theme.isDark ? 0.68 : 0.54)
+                  : ai.cyan.withValues(alpha: theme.isDark ? 0.24 : 0.20),
             ),
+            boxShadow: _hovered
+                ? [
+                    BoxShadow(
+                      color: ai.cyan.withValues(
+                        alpha: theme.isDark ? 0.24 : 0.14,
+                      ),
+                      blurRadius: 10,
+                      spreadRadius: -1,
+                    ),
+                  ]
+                : const [],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 16,
-                height: 16,
+                width: 18,
+                height: 18,
                 decoration: BoxDecoration(
-                  color: theme.primary.withValues(alpha: theme.isDark ? 0.18 : 0.12),
-                  borderRadius: BorderRadius.circular(4),
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      ai.cyan.withValues(alpha: theme.isDark ? 0.30 : 0.20),
+                      ai.violet.withValues(alpha: theme.isDark ? 0.24 : 0.14),
+                    ],
+                  ),
+                  border: Border.all(
+                    color: ai.cyan.withValues(
+                      alpha: theme.isDark ? 0.62 : 0.48,
+                    ),
+                    width: 1,
+                  ),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   '${widget.displayIndex}',
                   style: TextStyle(
-                    color: theme.foreground,
+                    color: theme.isDark ? ai.cyan : theme.foreground,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
@@ -443,11 +733,16 @@ class _CitationChipState extends State<_CitationChip> {
               ),
               if (widget.citation.source != null) ...[
                 const SizedBox(width: 5),
-                Text(
-                  widget.citation.source!,
-                  style: TextStyle(
-                    color: theme.mutedForeground,
-                    fontSize: 10.5,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 96),
+                  child: Text(
+                    widget.citation.source!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.mutedForeground,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ),
               ],
@@ -486,11 +781,34 @@ class _BubbleActionButtonState extends State<_BubbleActionButton> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+    final accent = widget.active
+        ? (widget.activeColor ?? ai.cyan)
+        : ai.cyan;
     final fg = widget.active
-        ? (widget.activeColor ?? theme.primary)
+        ? accent
         : (_hovered ? theme.foreground : theme.mutedForeground);
+
+    final Color bg;
+    if (widget.active) {
+      bg = accent.withValues(alpha: theme.isDark ? 0.18 : 0.12);
+    } else if (_hovered) {
+      bg = ai.cyan.withValues(alpha: theme.isDark ? 0.16 : 0.11);
+    } else {
+      bg = accent.withValues(alpha: 0.0);
+    }
+
+    final Color borderColor;
+    if (widget.active) {
+      borderColor = accent.withValues(alpha: theme.isDark ? 0.42 : 0.32);
+    } else if (_hovered) {
+      borderColor = ai.cyan.withValues(alpha: theme.isDark ? 0.45 : 0.35);
+    } else {
+      borderColor = accent.withValues(alpha: 0.0);
+    }
 
     Widget button = MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -502,16 +820,26 @@ class _BubbleActionButtonState extends State<_BubbleActionButton> {
         child: AnimatedContainer(
           duration: disableAnimations
               ? Duration.zero
-              : const Duration(milliseconds: 130),
+              : const Duration(milliseconds: 140),
           padding: EdgeInsets.symmetric(
-            horizontal: widget.label != null ? 7 : 6,
+            horizontal: widget.label != null ? 8 : 6,
             vertical: 5,
           ),
           decoration: BoxDecoration(
-            color: _hovered
-                ? theme.surfaceHover
-                : theme.surfaceHover.withValues(alpha: 0.0),
+            color: bg,
             borderRadius: BorderRadius.circular(theme.radiusSm),
+            border: Border.all(color: borderColor, width: 1),
+            boxShadow: _hovered || widget.active
+                ? [
+                    BoxShadow(
+                      color: accent.withValues(
+                        alpha: theme.isDark ? 0.22 : 0.12,
+                      ),
+                      blurRadius: 8,
+                      spreadRadius: -1,
+                    ),
+                  ]
+                : const [],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -519,12 +847,16 @@ class _BubbleActionButtonState extends State<_BubbleActionButton> {
               Icon(widget.icon, size: 14, color: fg),
               if (widget.label != null) ...[
                 const SizedBox(width: 4),
-                Text(
-                  widget.label!,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    widget.label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],

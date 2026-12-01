@@ -32,11 +32,20 @@ List<DemoSpec> buildAiDemos() => [
       DemoSpec(
         id: 'ai_prompt_composer',
         title: 'AI Prompt Composer',
-        subtitle: '多行自适应 AI 对话输入框，支持模型选择、联网/推理开关、附件芯片、Enter 发送与流式停止',
+        subtitle: '全息流光边框 AI 对话输入框，集成脉冲神经光球、顶部扫描光束、模型选择、能力胶囊与流式停止环',
         badge: 'AI Core',
         category: DemoCategory.ai,
         stageHeight: 420,
-        builder: (_, _) => const _PromptComposerDemo(),
+        controls: const [
+          DemoControl.toggle(
+            key: 'isStreaming',
+            label: 'Streaming Mode',
+            defaultValue: false,
+          ),
+        ],
+        liveBuilder: (_, params, _) => _PromptComposerDemo(
+          externalStreaming: params['isStreaming'] as bool,
+        ),
         code: '''AiPromptComposer(
   placeholder: 'Ask anything, or type / for commands...',
   modelLabel: 'Gemini 4 Pro',
@@ -45,7 +54,7 @@ List<DemoSpec> buildAiDemos() => [
   onStop: () => cancelStream(),
 )''',
         props: const [
-          DemoPropDoc('isStreaming', 'bool', 'false', '切换发送按钮为停止生成按钮'),
+          DemoPropDoc('isStreaming', 'bool', 'false', '切换发送按钮为流光脉冲停止生成环'),
           DemoPropDoc('modelLabel', 'String?', 'null', '左下角模型切换胶囊文本'),
           DemoPropDoc('onSend', 'ValueChanged<String>?', 'null', '按下 Enter 或点击发送触发'),
           DemoPropDoc('onStop', 'VoidCallback?', 'null', '流式输出期间点击停止触发'),
@@ -54,14 +63,14 @@ List<DemoSpec> buildAiDemos() => [
       DemoSpec(
         id: 'ai_chat_bubble',
         title: 'AI Chat Bubble',
-        subtitle: '用户/助手消息气泡，支持引用来源标签、一键复制、重新生成与赞/踩反馈',
+        subtitle: '神经棱镜对话气泡，内置全息 AI 头像球、顶部渐变光丝、Perplexity 风格编号引用徽章与悬浮操作栏',
         badge: 'AI Chat',
         category: DemoCategory.ai,
-        stageHeight: 440,
+        stageHeight: 460,
         builder: (_, _) => const _ChatBubbleDemo(),
         code: '''AiChatBubble(
   role: AiMessageRole.assistant,
-  senderName: 'Assistant',
+  senderName: 'Fake Bits AI',
   modelTag: 'Gemini 4 Pro',
   content: 'Compiled all 9 GLSL fragment shaders cleanly.',
   citations: const [AiCitation(title: 'aurora.frag', index: 1)],
@@ -70,35 +79,66 @@ List<DemoSpec> buildAiDemos() => [
       DemoSpec(
         id: 'ai_streaming_text',
         title: 'AI Streaming Text',
-        subtitle: '按词逐帧淡入流式输出文本与闪烁光标，支持播放/暂停/重放控制',
+        subtitle: '逐 Token 渐显流式文本，配备等离子渐变脉冲光标、尾字发光显影与实时流式遥测进度条',
         badge: 'Streaming',
         category: DemoCategory.ai,
-        stageHeight: 360,
-        builder: (_, seed) => SizedBox(
+        stageHeight: 380,
+        controls: const [
+          DemoControl.slider(
+            key: 'tokenInterval',
+            label: 'Token Interval',
+            defaultValue: 42,
+            min: 15,
+            max: 120,
+            divisions: 21,
+            unit: 'ms',
+            decimals: 0,
+          ),
+          DemoControl.toggle(
+            key: 'showCursor',
+            label: 'Plasma Cursor',
+            defaultValue: true,
+          ),
+        ],
+        liveBuilder: (_, params, seed) => SizedBox(
           width: 580,
           child: AiStreamingText(
-            key: ValueKey('stream_$seed'),
+            key: ValueKey('stream_${seed}_${params['tokenInterval']}'),
             text:
-                'Fake Bits renders smooth token-by-token streaming responses directly on the GPU canvas with zero layout jitter, respecting reduced motion preferences automatically.',
+                'Fake Bits renders smooth token-by-token streaming responses directly on the GPU canvas with a luminous neural plasma cursor, respecting reduced motion preferences automatically.',
+            tokenInterval: Duration(
+              milliseconds: (params['tokenInterval'] as double).round(),
+            ),
+            showCursor: params['showCursor'] as bool,
             showControls: true,
           ),
         ),
         code: '''AiStreamingText(
   text: 'Streaming response token by token...',
+  showCursor: true,
   showControls: true,
 )''',
       ),
       DemoSpec(
         id: 'ai_thinking_block',
         title: 'AI Thinking Block',
-        subtitle: '可折叠深度推理思考链面板（脉冲思考态 / 耗时摘要 / 编号推理步骤）',
+        subtitle: '深度推理思考链面板，思考态呈现全息光球、顶部扫描光束、流光文字与脉冲梯度推理时间轴',
         badge: 'Reasoning',
         category: DemoCategory.ai,
-        stageHeight: 400,
-        builder: (_, _) => const _ThinkingBlockDemo(),
+        stageHeight: 420,
+        controls: const [
+          DemoControl.toggle(
+            key: 'isThinking',
+            label: 'Active Thinking',
+            defaultValue: true,
+          ),
+        ],
+        liveBuilder: (_, params, _) => _ThinkingBlockDemo(
+          externalThinking: params['isThinking'] as bool,
+        ),
         code: '''AiThinkingBlock(
-  isThinking: false,
-  durationLabel: '3.2s',
+  isThinking: true,
+  durationLabel: '3.4s',
   initiallyExpanded: true,
   steps: const [
     'Inspect workspace dependencies and shader registry',
@@ -110,35 +150,55 @@ List<DemoSpec> buildAiDemos() => [
       DemoSpec(
         id: 'ai_tool_call_card',
         title: 'AI Tool Call Card',
-        subtitle: 'MCP / Function Calling 执行卡片，展示运行态、耗时与可折叠 JSON 入参/结果',
+        subtitle: 'MCP / Function Calling 执行卡片，具备双弧神经加载环、顶部扫描光束与纯 Dart JSON 语法高亮',
         badge: 'MCP / Tools',
         category: DemoCategory.ai,
-        stageHeight: 420,
-        builder: (_, _) => const SizedBox(
-          width: 560,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AiToolCallCard(
-                toolName: 'search_knowledge_base',
-                serverName: 'rooter-mcp',
-                status: AiToolCallStatus.success,
-                latencyLabel: '142ms',
-                initiallyExpanded: true,
-                arguments: '{\n  "query": "Impeller GLSL shader uniforms",\n  "limit": 5\n}',
-                output: '{\n  "hits": 5,\n  "topMatch": "shaders/aurora.frag"\n}',
-              ),
-              SizedBox(height: 12),
-              AiToolCallCard(
-                toolName: 'run_workflow_pipeline',
-                serverName: 'local-runner',
-                status: AiToolCallStatus.running,
-                latencyLabel: 'running',
-                arguments: '{\n  "workflowId": "wf_release_web"\n}',
-              ),
-            ],
+        stageHeight: 460,
+        controls: const [
+          DemoControl.select(
+            key: 'status',
+            label: 'Execution Status',
+            defaultValue: 'success',
+            options: ['running', 'success', 'error'],
           ),
-        ),
+        ],
+        liveBuilder: (_, params, _) {
+          final status = switch (params['status'] as String) {
+            'running' => AiToolCallStatus.running,
+            'error' => AiToolCallStatus.error,
+            _ => AiToolCallStatus.success,
+          };
+          return SizedBox(
+            width: 560,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AiToolCallCard(
+                  toolName: 'search_knowledge_base',
+                  serverName: 'rooter-mcp',
+                  status: status,
+                  latencyLabel: status == AiToolCallStatus.running
+                      ? 'running'
+                      : (status == AiToolCallStatus.error ? '408ms' : '142ms'),
+                  initiallyExpanded: true,
+                  arguments:
+                      '{\n  "query": "Impeller GLSL shader uniforms",\n  "limit": 5\n}',
+                  output: status == AiToolCallStatus.error
+                      ? '{\n  "error": "Timeout waiting for vector index",\n  "retryable": true\n}'
+                      : '{\n  "hits": 5,\n  "topMatch": "shaders/aurora.frag"\n}',
+                ),
+                const SizedBox(height: 12),
+                const AiToolCallCard(
+                  toolName: 'run_workflow_pipeline',
+                  serverName: 'local-runner',
+                  status: AiToolCallStatus.running,
+                  latencyLabel: 'running',
+                  arguments: '{\n  "workflowId": "wf_release_web"\n}',
+                ),
+              ],
+            ),
+          );
+        },
         code: '''AiToolCallCard(
   toolName: 'search_knowledge_base',
   serverName: 'rooter-mcp',
@@ -149,10 +209,10 @@ List<DemoSpec> buildAiDemos() => [
       DemoSpec(
         id: 'ai_code_block',
         title: 'AI Code Block',
-        subtitle: '带语言标头、行号、语法着色、自动换行切换与一键复制反馈的代码块',
+        subtitle: '神经棱镜 AI 代码块，配备顶部渐变光丝、语言徽章、行数统计、语法着色与一键复制反馈',
         badge: 'Code UI',
         category: DemoCategory.ai,
-        stageHeight: 380,
+        stageHeight: 390,
         builder: (_, _) => const SizedBox(
           width: 600,
           child: AiCodeBlock(
@@ -182,7 +242,7 @@ class StudioApp extends StatelessWidget {
       DemoSpec(
         id: 'ai_model_selector',
         title: 'AI Model Selector',
-        subtitle: '按提供商分组的可搜索模型选择器，带上下文长度与能力标签',
+        subtitle: '带全息脉冲光球、毛玻璃下拉面板、语义能力徽章与对数上下文容量条的 AI 模型选择器',
         badge: 'Model Picker',
         category: DemoCategory.ai,
         stageHeight: 360,
@@ -196,25 +256,53 @@ class StudioApp extends StatelessWidget {
       DemoSpec(
         id: 'ai_voice_waveform',
         title: 'AI Voice Waveform',
-        subtitle: '实时语音输入与 AI 播报多柱声波可视化器，点击麦克风切换状态',
+        subtitle: '实时语音与 AI 播报声波可视化器，融合可点击全息麦克风球、双层霓虹频谱柱与谐波丝带',
         badge: 'Voice UI',
         category: DemoCategory.ai,
-        stageHeight: 340,
-        builder: (_, _) => const _VoiceWaveformDemo(),
-        code: '''AiVoiceWaveform(state: AiVoiceState.listening, onToggleMic: () {})''',
+        stageHeight: 360,
+        controls: const [
+          DemoControl.select(
+            key: 'voiceState',
+            label: 'Voice State',
+            defaultValue: 'listening',
+            options: ['listening', 'speaking', 'idle'],
+          ),
+        ],
+        liveBuilder: (_, params, _) {
+          final voiceState = switch (params['voiceState'] as String) {
+            'speaking' => AiVoiceState.speaking,
+            'idle' => AiVoiceState.idle,
+            _ => AiVoiceState.listening,
+          };
+          return _VoiceWaveformDemo(externalState: voiceState);
+        },
+        code: '''AiVoiceWaveform(
+  state: AiVoiceState.listening,
+  onToggleMic: (_) {},
+)''',
       ),
       DemoSpec(
         id: 'ai_suggestion_chips',
         title: 'AI Suggestion Chips',
-        subtitle: '交错淡入的快捷提示词卡片与追问建议胶囊',
+        subtitle: '光标追踪径向流光提示词卡片与追问建议胶囊，支持交错入场、语义徽章与滑出箭头',
         badge: 'Prompt Starters',
         category: DemoCategory.ai,
-        stageHeight: 380,
-        builder: (context, seed) => SizedBox(
+        stageHeight: 390,
+        controls: const [
+          DemoControl.select(
+            key: 'layout',
+            label: 'Layout Mode',
+            defaultValue: 'cards',
+            options: ['cards', 'chips'],
+          ),
+        ],
+        liveBuilder: (context, params, seed) => SizedBox(
           width: 580,
           child: AiSuggestionChips(
-            key: ValueKey('sug_$seed'),
-            layout: AiSuggestionLayout.cards,
+            key: ValueKey('sug_${seed}_${params['layout']}'),
+            layout: params['layout'] == 'chips'
+                ? AiSuggestionLayout.chips
+                : AiSuggestionLayout.cards,
             onSelected: (item) => BitsToast.show(
               context,
               title: 'Selected prompt',
@@ -257,7 +345,7 @@ class StudioApp extends StatelessWidget {
       DemoSpec(
         id: 'ai_context_pill_bar',
         title: 'AI Context Pill Bar',
-        subtitle: '上下文附件芯片栏与实时 Token 配额进度条（支持移除与追加）',
+        subtitle: '语义分色 @ 上下文附件芯片栏与发光渐变 Token 配额进度条（支持实时增删）',
         badge: 'Context Budget',
         category: DemoCategory.ai,
         stageHeight: 340,
@@ -267,18 +355,29 @@ class StudioApp extends StatelessWidget {
     ];
 
 class _PromptComposerDemo extends StatefulWidget {
-  const _PromptComposerDemo();
+  const _PromptComposerDemo({this.externalStreaming = false});
+  final bool externalStreaming;
+
   @override
   State<_PromptComposerDemo> createState() => _PromptComposerDemoState();
 }
 
 class _PromptComposerDemoState extends State<_PromptComposerDemo> {
-  bool _streaming = false;
+  late bool _streaming = widget.externalStreaming;
   String _modelId = 'gemini-4-pro';
   final List<AiComposerAttachment> _files = [
     const AiComposerAttachment(id: '1', name: 'architecture.md', meta: '14 KB'),
-    const AiComposerAttachment(id: '2', name: 'aurora.frag', meta: '3.2 KB', icon: Icons.code_rounded),
+    const AiComposerAttachment(
+        id: '2', name: 'aurora.frag', meta: '3.2 KB', icon: Icons.code_rounded),
   ];
+
+  @override
+  void didUpdateWidget(covariant _PromptComposerDemo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalStreaming != widget.externalStreaming) {
+      _streaming = widget.externalStreaming;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +386,8 @@ class _PromptComposerDemoState extends State<_PromptComposerDemo> {
       child: AiPromptComposer(
         isStreaming: _streaming,
         attachments: _files,
-        onRemoveAttachment: (a) => setState(() => _files.removeWhere((f) => f.id == a.id)),
+        onRemoveAttachment: (a) =>
+            setState(() => _files.removeWhere((f) => f.id == a.id)),
         modelSelector: AiModelSelector(
           models: _sampleModels,
           selectedId: _modelId,
@@ -340,7 +440,8 @@ class _ChatBubbleDemoState extends State<_ChatBubbleDemo> {
             ],
             feedback: _feedback,
             onFeedbackChanged: (f) => setState(() => _feedback = f),
-            onRegenerate: () => BitsToast.show(context, title: 'Regenerating response...'),
+            onRegenerate: () =>
+                BitsToast.show(context, title: 'Regenerating response...'),
           ),
         ],
       ),
@@ -349,13 +450,23 @@ class _ChatBubbleDemoState extends State<_ChatBubbleDemo> {
 }
 
 class _ThinkingBlockDemo extends StatefulWidget {
-  const _ThinkingBlockDemo();
+  const _ThinkingBlockDemo({this.externalThinking = true});
+  final bool externalThinking;
+
   @override
   State<_ThinkingBlockDemo> createState() => _ThinkingBlockDemoState();
 }
 
 class _ThinkingBlockDemoState extends State<_ThinkingBlockDemo> {
-  bool _thinking = false;
+  late bool _thinking = widget.externalThinking;
+
+  @override
+  void didUpdateWidget(covariant _ThinkingBlockDemo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalThinking != widget.externalThinking) {
+      _thinking = widget.externalThinking;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -407,13 +518,23 @@ class _ModelSelectorDemoState extends State<_ModelSelectorDemo> {
 }
 
 class _VoiceWaveformDemo extends StatefulWidget {
-  const _VoiceWaveformDemo();
+  const _VoiceWaveformDemo({this.externalState = AiVoiceState.listening});
+  final AiVoiceState externalState;
+
   @override
   State<_VoiceWaveformDemo> createState() => _VoiceWaveformDemoState();
 }
 
 class _VoiceWaveformDemoState extends State<_VoiceWaveformDemo> {
-  AiVoiceState _state = AiVoiceState.listening;
+  late AiVoiceState _state = widget.externalState;
+
+  @override
+  void didUpdateWidget(covariant _VoiceWaveformDemo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalState != widget.externalState) {
+      _state = widget.externalState;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -432,8 +553,9 @@ class _VoiceWaveformDemoState extends State<_VoiceWaveformDemo> {
         ),
         const SizedBox(height: 14),
         Text(
-          '点击麦克风循环切换：Listening → Speaking → Idle',
-          style: TextStyle(fontSize: 12.5, color: BitsTheme.of(context).mutedForeground),
+          '点击全息光球循环切换：Listening → Speaking → Idle',
+          style: TextStyle(
+              fontSize: 12.5, color: BitsTheme.of(context).mutedForeground),
         ),
       ],
     );

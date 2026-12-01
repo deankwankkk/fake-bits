@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/bits_theme.dart';
+import 'ai_visual_effects.dart';
 
 /// Descriptor for an attachment displayed inside [AiPromptComposer].
 @immutable
@@ -20,9 +21,10 @@ class AiComposerAttachment {
 }
 
 /// Modern AI prompt composer with auto-growing multiline input, Enter-to-send /
-/// Shift+Enter newline handling, model selector trigger chip, toggleable
-/// capability pills (`Web Search`, `Reasoning`, `Attach`), removable attachment
-/// chips, and an animated Send / Stop streaming action button.
+/// Shift+Enter newline handling, animated neural prism border, live prism orb,
+/// model selector trigger chip, luminous capability pills (`Web Search`,
+/// `Reasoning`, `Attach`), removable attachment chips, and a glowing Send /
+/// Stop streaming action button.
 class AiPromptComposer extends StatefulWidget {
   const AiPromptComposer({
     super.key,
@@ -95,16 +97,18 @@ class AiPromptComposer extends StatefulWidget {
 }
 
 class _AiPromptComposerState extends State<AiPromptComposer>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   TextEditingController? _internalController;
   FocusNode? _internalFocusNode;
   FocusOnKeyEventCallback? _previousOnKeyEvent;
   late final AnimationController _pulseController;
+  late final AnimationController _borderController;
 
   bool _isFocused = false;
   bool _hasText = false;
   bool _localWebSearch = false;
   bool _localReasoning = false;
+  bool _disableAnimations = false;
 
   TextEditingController get _controller =>
       widget.controller ?? _internalController!;
@@ -113,6 +117,7 @@ class _AiPromptComposerState extends State<AiPromptComposer>
 
   bool get _webSearchActive => widget.webSearchEnabled ?? _localWebSearch;
   bool get _reasoningActive => widget.reasoningEnabled ?? _localReasoning;
+  bool get _isEnergized => _isFocused || widget.isStreaming;
 
   bool get _canSend =>
       widget.enabled &&
@@ -138,8 +143,51 @@ class _AiPromptComposerState extends State<AiPromptComposer>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
+    _borderController = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.isStreaming ? 2400 : 5200),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _disableAnimations = reduce;
+    _syncControllers();
+  }
+
+  void _syncControllers() {
+    final targetBorderDuration = Duration(
+      milliseconds: widget.isStreaming ? 2200 : (_isFocused ? 3200 : 5600),
+    );
+    if (_borderController.duration != targetBorderDuration) {
+      _borderController.duration = targetBorderDuration;
+      if (_borderController.isAnimating) {
+        _borderController.repeat();
+      }
+    }
+
+    if (_disableAnimations) {
+      if (_borderController.isAnimating) _borderController.stop();
+      if (_pulseController.isAnimating) {
+        _pulseController.stop();
+        _pulseController.value = 0;
+      }
+      return;
+    }
+
+    if (!_borderController.isAnimating) {
+      _borderController.repeat();
+    }
+
     if (widget.isStreaming) {
-      _pulseController.repeat(reverse: true);
+      if (!_pulseController.isAnimating) {
+        _pulseController.repeat(reverse: true);
+      }
+    } else if (_pulseController.isAnimating || _pulseController.value != 0) {
+      _pulseController.stop();
+      _pulseController.value = 0;
     }
   }
 
@@ -169,12 +217,7 @@ class _AiPromptComposerState extends State<AiPromptComposer>
       _focusNode.onKeyEvent = _handleKeyEvent;
     }
     if (oldWidget.isStreaming != widget.isStreaming) {
-      if (widget.isStreaming) {
-        _pulseController.repeat(reverse: true);
-      } else {
-        _pulseController.stop();
-        _pulseController.value = 0;
-      }
+      _syncControllers();
     }
   }
 
@@ -188,6 +231,7 @@ class _AiPromptComposerState extends State<AiPromptComposer>
     _internalController?.dispose();
     _internalFocusNode?.dispose();
     _pulseController.dispose();
+    _borderController.dispose();
     super.dispose();
   }
 
@@ -201,6 +245,7 @@ class _AiPromptComposerState extends State<AiPromptComposer>
   void _onFocusChanged() {
     if (_isFocused != _focusNode.hasFocus) {
       setState(() => _isFocused = _focusNode.hasFocus);
+      _syncControllers();
     }
   }
 
@@ -250,154 +295,271 @@ class _AiPromptComposerState extends State<AiPromptComposer>
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
-    final disableAnimations =
-        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final ai = AiNeuralColors.of(theme);
+    final disableAnimations = _disableAnimations;
     final duration = disableAnimations
         ? Duration.zero
-        : const Duration(milliseconds: 160);
+        : const Duration(milliseconds: 220);
     final radius = widget.borderRadius ?? theme.borderRadiusLg;
+    final energized = _isEnergized;
 
-    final borderColor = _isFocused
-        ? theme.borderStrong
-        : theme.border;
+    final cardSurface = Color.lerp(
+      theme.surface,
+      ai.surfaceTint,
+      theme.isDark ? (energized ? 0.65 : 0.42) : (energized ? 0.55 : 0.30),
+    )!;
 
-    return AnimatedContainer(
+    final targetIntensity = energized ? 0.95 : 0.28;
+    final borderStroke = energized ? 1.65 : 1.1;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: targetIntensity),
       duration: duration,
       curve: Curves.easeOutCubic,
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: radius,
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: _isFocused
-            ? [
-                BoxShadow(
-                  color: theme.primary.withValues(alpha: theme.isDark ? 0.14 : 0.08),
-                  blurRadius: 16,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : const [],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.attachments.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final attachment in widget.attachments)
-                    _AttachmentChip(
-                      attachment: attachment,
-                      enabled: widget.enabled,
-                      onRemove: widget.onRemoveAttachment != null
-                          ? () => widget.onRemoveAttachment!(attachment)
-                          : null,
+      builder: (context, intensity, child) {
+        return AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: cardSurface,
+            borderRadius: radius,
+            border: Border.all(
+              color: theme.border.withValues(
+                alpha: energized ? 0.0 : (theme.isDark ? 0.45 : 0.55),
+              ),
+              width: 1,
+            ),
+            boxShadow: energized
+                ? [
+                    BoxShadow(
+                      color: ai.cyan.withValues(
+                        alpha: theme.isDark ? 0.22 : 0.14,
+                      ),
+                      blurRadius: 22,
+                      spreadRadius: -2,
+                      offset: const Offset(-4, 6),
                     ),
-                ],
-              ),
+                    BoxShadow(
+                      color: ai.violet.withValues(
+                        alpha: theme.isDark ? 0.20 : 0.12,
+                      ),
+                      blurRadius: 24,
+                      spreadRadius: -2,
+                      offset: const Offset(4, 6),
+                    ),
+                  ]
+                : [
+                    BoxShadow(
+                      color: ai.glow.withValues(
+                        alpha: theme.isDark ? 0.08 : 0.05,
+                      ),
+                      blurRadius: 14,
+                      spreadRadius: -4,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: AnimatedBuilder(
+            animation: _borderController,
+            builder: (context, innerChild) {
+              return CustomPaint(
+                foregroundPainter: AiNeuralBorderPainter(
+                  progress: _borderController.value,
+                  colors: ai.spectrum,
+                  radius: radius,
+                  strokeWidth: borderStroke,
+                  intensity: intensity,
+                ),
+                child: innerChild,
+              );
+            },
+            child: child,
+          ),
+        );
+      },
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Sleek neural energy status accent strip along top edge
+            SizedBox(
+              height: widget.isStreaming ? 2.0 : 1.5,
+              child: widget.isStreaming && !disableAnimations
+                  ? AnimatedBuilder(
+                      animation: _borderController,
+                      builder: (context, _) {
+                        return CustomPaint(
+                          painter: AiScanLinePainter(
+                            progress: _borderController.value,
+                            colors: [ai.cyan, ai.violet, ai.emerald],
+                          ),
+                        );
+                      },
+                    )
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            ai.cyan.withValues(alpha: 0.0),
+                            ai.cyan.withValues(
+                              alpha: energized
+                                  ? (theme.isDark ? 0.72 : 0.58)
+                                  : (theme.isDark ? 0.28 : 0.20),
+                            ),
+                            ai.violet.withValues(
+                              alpha: energized
+                                  ? (theme.isDark ? 0.72 : 0.58)
+                                  : (theme.isDark ? 0.28 : 0.20),
+                            ),
+                            ai.emerald.withValues(alpha: 0.0),
+                          ],
+                          stops: const [0.0, 0.32, 0.68, 1.0],
+                        ),
+                      ),
+                    ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: TextField(
-              controller: _controller,
-              focusNode: _focusNode,
-              enabled: widget.enabled,
-              minLines: widget.minLines,
-              maxLines: widget.maxLines,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              cursorColor: theme.primary,
-              style: TextStyle(
-                color: theme.foreground,
-                fontSize: 14,
-                height: 1.5,
-                letterSpacing: -0.1,
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                hintText: widget.placeholder,
-                hintStyle: TextStyle(
-                  color: theme.mutedForeground,
-                  fontSize: 14,
-                  height: 1.5,
+            if (widget.attachments.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 11, 12, 0),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final attachment in widget.attachments)
+                      _AttachmentChip(
+                        attachment: attachment,
+                        enabled: widget.enabled,
+                        onRemove: widget.onRemoveAttachment != null
+                            ? () => widget.onRemoveAttachment!(attachment)
+                            : null,
+                      ),
+                  ],
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (widget.leadingFooter != null) widget.leadingFooter!,
-                      if (widget.modelSelector != null)
-                        widget.modelSelector!
-                      else if (widget.modelLabel != null)
-                        _ModelTriggerChip(
-                          label: widget.modelLabel!,
-                          enabled: widget.enabled && widget.onModelTap != null,
-                          onTap: widget.onModelTap,
-                        ),
-                      if (widget.showWebSearch)
-                        _CapabilityPill(
-                          icon: Icons.language_rounded,
-                          label: 'Web Search',
-                          active: _webSearchActive,
-                          enabled: widget.enabled,
-                          onTap: _toggleWebSearch,
-                        ),
-                      if (widget.showReasoning)
-                        _CapabilityPill(
-                          icon: Icons.auto_awesome_outlined,
-                          label: 'Reasoning',
-                          active: _reasoningActive,
-                          enabled: widget.enabled,
-                          onTap: _toggleReasoning,
-                        ),
-                      if (widget.showAttach)
-                        _CapabilityPill(
-                          icon: Icons.attach_file_rounded,
-                          label: 'Attach',
-                          active: false,
-                          enabled: widget.enabled && widget.onAttachTap != null,
-                          onTap: widget.onAttachTap,
-                        ),
-                    ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 11, 14, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1, right: 10),
+                    child: AiPrismOrb(
+                      size: 20,
+                      active: energized,
+                      speaking: widget.isStreaming,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (widget.trailingFooter != null) ...[
-                  widget.trailingFooter!,
-                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      enabled: widget.enabled,
+                      minLines: widget.minLines,
+                      maxLines: widget.maxLines,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      cursorColor: ai.cyan,
+                      style: TextStyle(
+                        color: theme.foreground,
+                        fontSize: 14,
+                        height: 1.5,
+                        letterSpacing: -0.1,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: widget.placeholder,
+                        hintStyle: TextStyle(
+                          color: theme.mutedForeground,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
-                _SendStopButton(
-                  isStreaming: widget.isStreaming,
-                  canSend: _canSend,
-                  pulseController: _pulseController,
-                  disableAnimations: disableAnimations,
-                  onSend: _submit,
-                  onStop: widget.onStop,
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (widget.leadingFooter != null) widget.leadingFooter!,
+                        if (widget.modelSelector != null)
+                          widget.modelSelector!
+                        else if (widget.modelLabel != null)
+                          _ModelTriggerChip(
+                            label: widget.modelLabel!,
+                            enabled:
+                                widget.enabled && widget.onModelTap != null,
+                            onTap: widget.onModelTap,
+                          ),
+                        if (widget.showWebSearch)
+                          _CapabilityPill(
+                            icon: Icons.language_rounded,
+                            label: 'Web Search',
+                            active: _webSearchActive,
+                            enabled: widget.enabled,
+                            accentPrimary: ai.cyan,
+                            accentSecondary: ai.emerald,
+                            onTap: _toggleWebSearch,
+                          ),
+                        if (widget.showReasoning)
+                          _CapabilityPill(
+                            icon: Icons.auto_awesome_outlined,
+                            label: 'Reasoning',
+                            active: _reasoningActive,
+                            enabled: widget.enabled,
+                            accentPrimary: ai.violet,
+                            accentSecondary: ai.cyan,
+                            onTap: _toggleReasoning,
+                          ),
+                        if (widget.showAttach)
+                          _CapabilityPill(
+                            icon: Icons.attach_file_rounded,
+                            label: 'Attach',
+                            active: false,
+                            enabled:
+                                widget.enabled && widget.onAttachTap != null,
+                            accentPrimary: ai.emerald,
+                            accentSecondary: ai.cyan,
+                            onTap: widget.onAttachTap,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (widget.trailingFooter != null) ...[
+                    widget.trailingFooter!,
+                    const SizedBox(width: 8),
+                  ],
+                  _SendStopButton(
+                    isStreaming: widget.isStreaming,
+                    canSend: _canSend,
+                    pulseController: _pulseController,
+                    borderController: _borderController,
+                    disableAnimations: disableAnimations,
+                    onSend: _submit,
+                    onStop: widget.onStop,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -424,8 +586,10 @@ class _ModelTriggerChipState extends State<_ModelTriggerChip> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final activeHover = _hovered && widget.enabled;
 
     return MouseRegion(
       cursor: widget.enabled
@@ -442,35 +606,65 @@ class _ModelTriggerChipState extends State<_ModelTriggerChip> {
               : const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(
-            color: _hovered && widget.enabled
-                ? theme.surfaceHover
-                : theme.surfaceElevated,
+            color: activeHover
+                ? Color.lerp(
+                    theme.surfaceHover,
+                    ai.cyan,
+                    theme.isDark ? 0.12 : 0.08,
+                  )
+                : Color.lerp(
+                    theme.surfaceElevated,
+                    ai.surfaceTint,
+                    theme.isDark ? 0.5 : 0.4,
+                  ),
             borderRadius: theme.borderRadiusSm,
             border: Border.all(
-              color: _hovered && widget.enabled
-                  ? theme.borderStrong
+              color: activeHover
+                  ? ai.cyan.withValues(alpha: theme.isDark ? 0.55 : 0.45)
                   : theme.border,
             ),
+            boxShadow: activeHover
+                ? [
+                    BoxShadow(
+                      color: ai.cyan.withValues(
+                        alpha: theme.isDark ? 0.18 : 0.10,
+                      ),
+                      blurRadius: 10,
+                    ),
+                  ]
+                : const [],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 6,
-                height: 6,
+                width: 6.5,
+                height: 6.5,
                 decoration: BoxDecoration(
-                  color: theme.accent,
+                  gradient: LinearGradient(
+                    colors: [ai.cyan, ai.violet],
+                  ),
                   shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: ai.cyan.withValues(alpha: 0.65),
+                      blurRadius: 6,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  color: theme.foreground,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: -0.1,
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: theme.foreground,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.1,
+                  ),
                 ),
               ),
               const SizedBox(width: 3),
@@ -493,6 +687,8 @@ class _CapabilityPill extends StatefulWidget {
     required this.label,
     required this.active,
     required this.enabled,
+    required this.accentPrimary,
+    required this.accentSecondary,
     this.onTap,
   });
 
@@ -500,6 +696,8 @@ class _CapabilityPill extends StatefulWidget {
   final String label;
   final bool active;
   final bool enabled;
+  final Color accentPrimary;
+  final Color accentSecondary;
   final VoidCallback? onTap;
 
   @override
@@ -514,21 +712,51 @@ class _CapabilityPillState extends State<_CapabilityPill> {
     final theme = BitsTheme.of(context);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final activeHover = _hovered && widget.enabled;
 
-    final Color bg;
+    final LinearGradient bgGradient;
     final Color border;
     final Color fg;
 
     if (widget.active) {
-      bg = theme.primary.withValues(alpha: theme.isDark ? 0.16 : 0.10);
-      border = theme.primary.withValues(alpha: theme.isDark ? 0.48 : 0.36);
+      bgGradient = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          widget.accentPrimary.withValues(alpha: theme.isDark ? 0.24 : 0.15),
+          widget.accentSecondary.withValues(alpha: theme.isDark ? 0.18 : 0.11),
+        ],
+      );
+      border = widget.accentPrimary.withValues(
+        alpha: theme.isDark ? 0.65 : 0.50,
+      );
       fg = theme.foreground;
-    } else if (_hovered && widget.enabled) {
-      bg = theme.surfaceHover;
-      border = theme.borderStrong;
+    } else if (activeHover) {
+      bgGradient = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          theme.surfaceHover,
+          Color.lerp(
+            theme.surfaceHover,
+            widget.accentPrimary,
+            theme.isDark ? 0.10 : 0.06,
+          )!,
+        ],
+      );
+      border = widget.accentPrimary.withValues(
+        alpha: theme.isDark ? 0.34 : 0.28,
+      );
       fg = theme.foreground;
     } else {
-      bg = theme.surfaceHover.withValues(alpha: 0.0);
+      bgGradient = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          widget.accentPrimary.withValues(alpha: 0.0),
+          widget.accentSecondary.withValues(alpha: 0.0),
+        ],
+      );
       border = theme.border;
       fg = theme.mutedForeground;
     }
@@ -545,12 +773,23 @@ class _CapabilityPillState extends State<_CapabilityPill> {
         child: AnimatedContainer(
           duration: disableAnimations
               ? Duration.zero
-              : const Duration(milliseconds: 140),
+              : const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(
-            color: bg,
+            gradient: bgGradient,
             borderRadius: theme.borderRadiusSm,
             border: Border.all(color: border),
+            boxShadow: widget.active
+                ? [
+                    BoxShadow(
+                      color: widget.accentPrimary.withValues(
+                        alpha: theme.isDark ? 0.24 : 0.14,
+                      ),
+                      blurRadius: 10,
+                      spreadRadius: -1,
+                    ),
+                  ]
+                : const [],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -558,18 +797,41 @@ class _CapabilityPillState extends State<_CapabilityPill> {
               Icon(
                 widget.icon,
                 size: 13.5,
-                color: widget.active ? theme.primary : fg,
+                color: widget.active ? widget.accentPrimary : fg,
               ),
               const SizedBox(width: 5),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 12,
-                  fontWeight: widget.active ? FontWeight.w600 : FontWeight.w500,
-                  letterSpacing: -0.1,
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 12,
+                    fontWeight:
+                        widget.active ? FontWeight.w600 : FontWeight.w500,
+                    letterSpacing: -0.1,
+                  ),
                 ),
               ),
+              if (widget.active) ...[
+                const SizedBox(width: 5),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: widget.accentPrimary,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: widget.accentPrimary.withValues(alpha: 0.85),
+                        blurRadius: 5,
+                        spreadRadius: 0.5,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -600,6 +862,7 @@ class _AttachmentChipState extends State<_AttachmentChip> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -612,10 +875,18 @@ class _AttachmentChipState extends State<_AttachmentChip> {
             : const Duration(milliseconds: 140),
         padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
         decoration: BoxDecoration(
-          color: _hovered ? theme.surfaceHover : theme.surfaceElevated,
+          color: _hovered
+              ? theme.surfaceHover
+              : Color.lerp(
+                  theme.surfaceElevated,
+                  ai.surfaceTint,
+                  theme.isDark ? 0.45 : 0.35,
+                ),
           borderRadius: theme.borderRadiusSm,
           border: Border.all(
-            color: _hovered ? theme.borderStrong : theme.border,
+            color: _hovered
+                ? ai.cyan.withValues(alpha: theme.isDark ? 0.50 : 0.40)
+                : theme.border,
           ),
         ),
         child: Row(
@@ -624,7 +895,7 @@ class _AttachmentChipState extends State<_AttachmentChip> {
             Icon(
               widget.attachment.icon,
               size: 13.5,
-              color: theme.mutedForeground,
+              color: ai.cyan,
             ),
             const SizedBox(width: 6),
             ConstrainedBox(
@@ -644,6 +915,8 @@ class _AttachmentChipState extends State<_AttachmentChip> {
               const SizedBox(width: 5),
               Text(
                 widget.attachment.meta!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: theme.mutedForeground,
                   fontSize: 11,
@@ -666,7 +939,7 @@ class _AttachmentChipState extends State<_AttachmentChip> {
                     decoration: BoxDecoration(
                       color: _closeHovered
                           ? theme.foreground.withValues(alpha: 0.12)
-                          : Colors.transparent,
+                          : theme.foreground.withValues(alpha: 0.0),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Icon(
@@ -692,6 +965,7 @@ class _SendStopButton extends StatefulWidget {
     required this.isStreaming,
     required this.canSend,
     required this.pulseController,
+    required this.borderController,
     required this.disableAnimations,
     required this.onSend,
     this.onStop,
@@ -700,6 +974,7 @@ class _SendStopButton extends StatefulWidget {
   final bool isStreaming;
   final bool canSend;
   final AnimationController pulseController;
+  final AnimationController borderController;
   final bool disableAnimations;
   final VoidCallback onSend;
   final VoidCallback? onStop;
@@ -718,23 +993,11 @@ class _SendStopButtonState extends State<_SendStopButton> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final duration = widget.disableAnimations
         ? Duration.zero
         : const Duration(milliseconds: 160);
-
-    final Color bg;
-    final Color fg;
-
-    if (widget.isStreaming) {
-      bg = theme.foreground;
-      fg = theme.background;
-    } else if (widget.canSend) {
-      bg = _hovered ? theme.primary.withValues(alpha: 0.90) : theme.primary;
-      fg = theme.primaryForeground;
-    } else {
-      bg = theme.surfaceElevated;
-      fg = theme.mutedForeground.withValues(alpha: 0.55);
-    }
+    final btnRadius = BorderRadius.circular(theme.radiusSm + 3);
 
     return MouseRegion(
       cursor: _interactive
@@ -757,39 +1020,111 @@ class _SendStopButtonState extends State<_SendStopButton> {
           }
         },
         child: AnimatedScale(
-          scale: _pressed ? 0.92 : 1.0,
+          scale: _pressed ? 0.91 : (_hovered && _interactive ? 1.04 : 1.0),
           duration: duration,
           curve: Curves.easeOutCubic,
           child: AnimatedBuilder(
-            animation: widget.pulseController,
+            animation: Listenable.merge([
+              widget.pulseController,
+              widget.borderController,
+            ]),
             builder: (context, child) {
-              final pulseAlpha = widget.isStreaming && !widget.disableAnimations
-                  ? 0.22 * (1 - widget.pulseController.value)
+              final pulse = widget.isStreaming && !widget.disableAnimations
+                  ? widget.pulseController.value
                   : 0.0;
-              return Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(theme.radiusSm + 2),
-                  border: Border.all(
-                    color: widget.canSend || widget.isStreaming
-                        ? theme.border.withValues(alpha: 0.0)
-                        : theme.border,
+
+              final BoxDecoration decoration;
+              if (widget.isStreaming) {
+                decoration = BoxDecoration(
+                  color: Color.lerp(
+                    theme.surfaceElevated,
+                    ai.surfaceTint,
+                    theme.isDark ? 0.7 : 0.5,
                   ),
-                  boxShadow: pulseAlpha > 0
-                      ? [
-                          BoxShadow(
-                            color: theme.foreground.withValues(alpha: pulseAlpha),
-                            blurRadius: 10,
-                            spreadRadius: 1.5,
-                          ),
-                        ]
-                      : const [],
-                ),
+                  borderRadius: btnRadius,
+                  boxShadow: [
+                    BoxShadow(
+                      color: ai.cyan.withValues(
+                        alpha: (theme.isDark ? 0.34 : 0.22) * (1 - pulse * 0.45),
+                      ),
+                      blurRadius: 10 + 4 * pulse,
+                      spreadRadius: 1.0 + 1.0 * pulse,
+                    ),
+                    BoxShadow(
+                      color: ai.violet.withValues(
+                        alpha: (theme.isDark ? 0.26 : 0.16) * (0.55 + pulse * 0.45),
+                      ),
+                      blurRadius: 12,
+                      spreadRadius: 0.5,
+                    ),
+                  ],
+                );
+              } else if (widget.canSend) {
+                decoration = BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      _hovered
+                          ? Color.lerp(ai.cyan, Colors.white, 0.12)!
+                          : ai.cyan,
+                      _hovered
+                          ? Color.lerp(ai.violet, Colors.white, 0.12)!
+                          : ai.violet,
+                    ],
+                  ),
+                  borderRadius: btnRadius,
+                  boxShadow: [
+                    BoxShadow(
+                      color: ai.cyan.withValues(
+                        alpha: _hovered
+                            ? (theme.isDark ? 0.48 : 0.36)
+                            : (theme.isDark ? 0.34 : 0.24),
+                      ),
+                      blurRadius: _hovered ? 14 : 10,
+                      offset: const Offset(-1, 2),
+                    ),
+                    BoxShadow(
+                      color: ai.violet.withValues(
+                        alpha: _hovered
+                            ? (theme.isDark ? 0.42 : 0.30)
+                            : (theme.isDark ? 0.28 : 0.20),
+                      ),
+                      blurRadius: _hovered ? 14 : 10,
+                      offset: const Offset(1, 2),
+                    ),
+                  ],
+                );
+              } else {
+                decoration = BoxDecoration(
+                  color: theme.surfaceElevated,
+                  borderRadius: btnRadius,
+                  border: Border.all(color: theme.border),
+                );
+              }
+
+              Widget core = Container(
+                width: 34,
+                height: 34,
+                decoration: decoration,
                 alignment: Alignment.center,
                 child: child,
               );
+
+              if (widget.isStreaming) {
+                core = CustomPaint(
+                  foregroundPainter: AiNeuralBorderPainter(
+                    progress: widget.borderController.value,
+                    colors: ai.spectrum,
+                    radius: btnRadius,
+                    strokeWidth: 2.0,
+                    intensity: 0.95,
+                  ),
+                  child: core,
+                );
+              }
+
+              return core;
             },
             child: AnimatedSwitcher(
               duration: duration,
@@ -803,15 +1138,27 @@ class _SendStopButtonState extends State<_SendStopButton> {
                       width: 10,
                       height: 10,
                       decoration: BoxDecoration(
-                        color: fg,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [ai.cyan, ai.violet],
+                        ),
                         borderRadius: BorderRadius.circular(2.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: ai.cyan.withValues(alpha: 0.55),
+                            blurRadius: 6,
+                          ),
+                        ],
                       ),
                     )
                   : Icon(
                       Icons.arrow_upward_rounded,
                       key: const ValueKey('send'),
-                      size: 17,
-                      color: fg,
+                      size: 17.5,
+                      color: widget.canSend
+                          ? Colors.white
+                          : theme.mutedForeground.withValues(alpha: 0.55),
                     ),
             ),
           ),

@@ -258,25 +258,25 @@ class SiteI18n {
     'aceternity_world_map':
         '1:1 Aceternity programmatic dotted world continent map with animated curved Bezier arcs and pulsing city beacons.',
     'ai_prompt_composer':
-        'Auto-growing multiline AI prompt bar with Enter-to-send, model chip, capability toggles, attachments, and stop streaming.',
+        'Neural prism prompt composer with rotating conic energy border, top scan beam, live holographic orb, capability pills, and streaming stop ring.',
     'ai_chat_bubble':
-        'Role-aware user/assistant/system chat bubbles with timestamps, avatars, and copy/regenerate/feedback actions.',
+        'Neural prism chat bubbles featuring a morphing AI orb avatar, top gradient hairline, Perplexity-style numbered citations, and floating action dock.',
     'ai_streaming_text':
-        'Incremental token-streaming text output with blinking caret and live stream state controls.',
+        'Token-by-token streaming text with glowing plasma gradient cursor, trailing token materialization, and live telemetry progress strip.',
     'ai_thinking_block':
-        'Collapsible chain-of-thought reasoning block with elapsed timer and animated step tracker.',
+        'Deep chain-of-thought reasoning panel with shimmering header, live holographic orb, sweeping scan beam, and luminous gradient timeline spine.',
     'ai_tool_call_card':
-        'Expandable tool invocation card showing running/success/error states, arguments, and JSON payloads.',
+        'MCP & function-calling card with dual-arc neural spinner, top scan beam, server telemetry chips, and pure-Dart JSON syntax highlighting.',
     'ai_code_block':
-        'Syntax-highlighted monospace code block with language pill, line numbers, wrap toggle, and one-click copy.',
+        'Neural prism AI code block with top gradient hairline, glowing language badge, line count pill, syntax highlighting, and instant copy feedback.',
     'ai_model_selector':
-        'Rich AI model dropdown displaying context window sizes, capability badges, and active selection.',
+        'Frosted-glass AI model selector with live neural orb trigger, semantic capability chips, and logarithmic context-window capacity bar.',
     'ai_voice_waveform':
-        'Live animated audio spectrum bars with interactive microphone toggle and listening feedback.',
+        'Real-time voice visualizer combining an interactive holographic mic orb, mirrored neon spectrum bars, and flowing harmonic sine ribbons.',
     'ai_suggestion_chips':
-        'Quick-start prompt suggestion pills with icons and tactile press response.',
+        'Pointer-tracking radial-glow prompt starter cards and follow-up suggestion chips with staggered entrance and animated arrows.',
     'ai_context_pill_bar':
-        'Removable attached-context pills for files, code snippets, and web links injected into prompts.',
+        'Semantic color-coded @context attachment chips paired with a luminous gradient token-budget progress bar.',
     'aurora':
         '1:1 React Bits 2D Simplex Noise GPU aurora curtain with 3 independent color stops, height, blend, and mouse drift.',
     'silk':
@@ -696,6 +696,13 @@ class SiteI18n {
     'Stroke Weight': '描边粗细',
     'Style': '渲染风格',
     'Trigger': '触发方式',
+    'Streaming Mode': '流式生成模式',
+    'Active Thinking': '深度推理思考态',
+    'Voice State': '语音状态',
+    'Execution Status': '工具执行状态',
+    'Token Interval': 'Token 吐字间隔',
+    'Plasma Cursor': '等离子脉冲光标',
+    'Layout Mode': '展示布局',
     'Word Accent': '翻转词强调色',
     'Word Duration': '单词浮现时长',
     'Zoom Factor': '放大倍率',

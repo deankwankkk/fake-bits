@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/bits_theme.dart';
+import 'ai_visual_effects.dart';
 
 /// Kind of context source attached inside [AiContextPillBar].
 enum AiContextItemType {
@@ -34,8 +35,9 @@ class AiContextItem {
   final IconData? icon;
 }
 
-/// Attached context strip (files / docs / tables / code) with removable chips
-/// and a sleek token-usage progress meter (`12.4K / 128K`).
+/// Attached context strip (files / docs / tables / code / urls / images) with
+/// Cursor-inspired luminous semantic chips and a miniature gradient token
+/// budget progress pill (`12.4K / 128K`).
 class AiContextPillBar extends StatelessWidget {
   const AiContextPillBar({
     super.key,
@@ -86,23 +88,42 @@ class AiContextPillBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final used = _resolvedUsedTokens;
     final ratio = maxTokens <= 0 ? 0.0 : (used / maxTokens).clamp(0.0, 1.0);
 
-    final meterColor = ratio >= 0.92
+    final isDanger = ratio >= 0.92;
+    final isWarning = !isDanger && ratio >= 0.75;
+    final meterAccent = isDanger
         ? theme.destructive
-        : ratio >= 0.75
+        : isWarning
             ? theme.warning
-            : theme.primary;
+            : ai.cyan;
+    final meterGradient = isDanger
+        ? LinearGradient(colors: [theme.destructive, const Color(0xFFFB7185)])
+        : isWarning
+            ? LinearGradient(colors: [theme.warning, const Color(0xFFF97316)])
+            : LinearGradient(colors: [ai.cyan, ai.violet, ai.emerald]);
+
+    final containerBg = Color.lerp(
+      theme.surface,
+      ai.surfaceTint,
+      theme.isDark ? 0.45 : 0.30,
+    )!;
+    final containerBorder = Color.lerp(
+      theme.border,
+      ai.cyan,
+      theme.isDark ? 0.16 : 0.12,
+    )!;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: theme.surface,
+        color: containerBg,
         borderRadius: theme.borderRadiusMd,
-        border: Border.all(color: theme.border),
+        border: Border.all(color: containerBorder),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -117,6 +138,8 @@ class AiContextPillBar extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Text(
                           emptyLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: theme.mutedForeground,
                             fontSize: 12,
@@ -124,8 +147,8 @@ class AiContextPillBar extends StatelessWidget {
                         ),
                       )
                     : Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: 6.5,
+                        runSpacing: 6.5,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           for (final item in items)
@@ -151,61 +174,126 @@ class AiContextPillBar extends StatelessWidget {
           ),
           if (showTokenMeter) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(
-                  Icons.data_usage_rounded,
-                  size: 13,
-                  color: theme.mutedForeground,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              decoration: BoxDecoration(
+                color: theme.surfaceElevated.withValues(
+                  alpha: theme.isDark ? 0.72 : 0.85,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  'Context window',
-                  style: TextStyle(
-                    color: theme.mutedForeground,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: Color.lerp(
+                    theme.border,
+                    meterAccent,
+                    theme.isDark ? 0.28 : 0.22,
+                  )!,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: meterAccent,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: meterAccent.withValues(alpha: 0.55),
+                          blurRadius: 5,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 5,
-                      color: theme.surfaceElevated,
-                      alignment: Alignment.centerLeft,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return AnimatedContainer(
-                            duration: disableAnimations
-                                ? Duration.zero
-                                : const Duration(milliseconds: 240),
-                            curve: Curves.easeOutCubic,
-                            width: constraints.maxWidth * ratio,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: meterColor,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          );
-                        },
+                  const SizedBox(width: 6),
+                  Flexible(
+                    flex: 0,
+                    child: Text(
+                      'Context',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: theme.mutedForeground,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  '${formatTokens(used)} / ${formatTokens(maxTokens)}',
-                  style: TextStyle(
-                    color: ratio >= 0.75 ? meterColor : theme.foreground,
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        height: 5.5,
+                        color: theme.border.withValues(
+                          alpha: theme.isDark ? 0.55 : 0.65,
+                        ),
+                        alignment: Alignment.centerLeft,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final fillW =
+                                (constraints.maxWidth * ratio).clamp(0.0, constraints.maxWidth);
+                            return AnimatedContainer(
+                              duration: disableAnimations
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              width: fillW,
+                              height: 5.5,
+                              decoration: BoxDecoration(
+                                gradient: meterGradient,
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: fillW > 2
+                                    ? [
+                                        BoxShadow(
+                                          color: meterAccent.withValues(
+                                            alpha: theme.isDark ? 0.45 : 0.25,
+                                          ),
+                                          blurRadius: 6,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 9),
+                  Flexible(
+                    flex: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: meterAccent.withValues(
+                          alpha: theme.isDark ? 0.14 : 0.10,
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${formatTokens(used)} / ${formatTokens(maxTokens)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isDanger || isWarning
+                              ? meterAccent
+                              : (theme.isDark
+                                  ? Color.lerp(ai.cyan, Colors.white, 0.35)!
+                                  : theme.foreground),
+                          fontSize: 10.5,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ],
@@ -242,11 +330,44 @@ class _ContextPillState extends State<_ContextPill> {
         AiContextItemType.image => Icons.image_outlined,
       };
 
+  Color _accentFor(
+    AiContextItemType type,
+    AiNeuralColors ai,
+    bool isDark,
+  ) =>
+      switch (type) {
+        AiContextItemType.file => ai.cyan,
+        AiContextItemType.document => Color.lerp(ai.cyan, ai.violet, 0.35)!,
+        AiContextItemType.url => ai.violet,
+        AiContextItemType.image => ai.emerald,
+        AiContextItemType.code =>
+          isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
+        AiContextItemType.table => Color.lerp(ai.emerald, ai.cyan, 0.4)!,
+      };
+
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final accent = _accentFor(widget.item.type, ai, theme.isDark);
+    final iconColor = theme.isDark
+        ? Color.lerp(accent, Colors.white, 0.22)!
+        : Color.lerp(accent, Colors.black, 0.24)!;
+
+    final chipBg = Color.lerp(
+      theme.surfaceElevated,
+      accent,
+      _hovered
+          ? (theme.isDark ? 0.16 : 0.10)
+          : (theme.isDark ? 0.08 : 0.05),
+    )!;
+    final chipBorder = accent.withValues(
+      alpha: _hovered
+          ? (theme.isDark ? 0.58 : 0.48)
+          : (theme.isDark ? 0.28 : 0.24),
+    );
 
     return MouseRegion(
       cursor: widget.onTap != null
@@ -260,22 +381,49 @@ class _ContextPillState extends State<_ContextPill> {
         child: AnimatedContainer(
           duration: disableAnimations
               ? Duration.zero
-              : const Duration(milliseconds: 135),
-          padding: const EdgeInsets.fromLTRB(8, 4.5, 6, 4.5),
+              : const Duration(milliseconds: 145),
+          padding: const EdgeInsets.fromLTRB(5.5, 4, 6.5, 4),
           decoration: BoxDecoration(
-            color: _hovered ? theme.surfaceHover : theme.surfaceElevated,
+            color: chipBg,
             borderRadius: theme.borderRadiusSm,
-            border: Border.all(
-              color: _hovered ? theme.borderStrong : theme.border,
-            ),
+            border: Border.all(color: chipBorder),
+            boxShadow: _hovered
+                ? [
+                    BoxShadow(
+                      color: accent.withValues(
+                        alpha: theme.isDark ? 0.24 : 0.12,
+                      ),
+                      blurRadius: 10,
+                      spreadRadius: -1,
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                widget.item.icon ?? _defaultIcon(widget.item.type),
-                size: 13.5,
-                color: theme.primary,
+              // Crisp semantic micro-icon badge
+              Container(
+                width: 19,
+                height: 19,
+                decoration: BoxDecoration(
+                  color: accent.withValues(
+                    alpha: theme.isDark ? 0.22 : 0.14,
+                  ),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: accent.withValues(
+                      alpha: theme.isDark ? 0.38 : 0.28,
+                    ),
+                    width: 0.8,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  widget.item.icon ?? _defaultIcon(widget.item.type),
+                  size: 12,
+                  color: iconColor,
+                ),
               ),
               const SizedBox(width: 6),
               ConstrainedBox(
@@ -288,18 +436,32 @@ class _ContextPillState extends State<_ContextPill> {
                     color: theme.foreground,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
+                    letterSpacing: -0.1,
                   ),
                 ),
               ),
               if (widget.item.tokens != null) ...[
-                const SizedBox(width: 5),
-                Text(
-                  AiContextPillBar.formatTokens(widget.item.tokens!),
-                  style: TextStyle(
-                    color: theme.mutedForeground,
-                    fontSize: 10.5,
-                    fontFamily: 'monospace',
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(width: 5.5),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4.5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(
+                      alpha: theme.isDark ? 0.14 : 0.09,
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    AiContextPillBar.formatTokens(widget.item.tokens!),
+                    style: TextStyle(
+                      color: iconColor.withValues(alpha: 0.9),
+                      fontSize: 10,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ],
@@ -312,12 +474,17 @@ class _ContextPillState extends State<_ContextPill> {
                   child: GestureDetector(
                     onTap: widget.onRemove,
                     behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
+                    child: AnimatedContainer(
+                      duration: disableAnimations
+                          ? Duration.zero
+                          : const Duration(milliseconds: 120),
+                      padding: const EdgeInsets.all(2.5),
                       decoration: BoxDecoration(
                         color: _closeHovered
-                            ? theme.foreground.withValues(alpha: 0.12)
-                            : Colors.transparent,
+                            ? accent.withValues(
+                                alpha: theme.isDark ? 0.26 : 0.18,
+                              )
+                            : accent.withValues(alpha: 0.0),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Icon(
@@ -358,6 +525,7 @@ class _AddContextPillState extends State<_AddContextPill> {
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
+    final ai = AiNeuralColors.of(theme);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -371,15 +539,17 @@ class _AddContextPillState extends State<_AddContextPill> {
         child: AnimatedContainer(
           duration: disableAnimations
               ? Duration.zero
-              : const Duration(milliseconds: 135),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+              : const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 5),
           decoration: BoxDecoration(
             color: _hovered
-                ? theme.surfaceHover
-                : theme.surfaceHover.withValues(alpha: 0.0),
+                ? ai.cyan.withValues(alpha: theme.isDark ? 0.12 : 0.08)
+                : ai.cyan.withValues(alpha: 0.0),
             borderRadius: theme.borderRadiusSm,
             border: Border.all(
-              color: _hovered ? theme.borderStrong : theme.border,
+              color: _hovered
+                  ? ai.cyan.withValues(alpha: theme.isDark ? 0.52 : 0.42)
+                  : theme.border,
             ),
           ),
           child: Row(
@@ -388,7 +558,7 @@ class _AddContextPillState extends State<_AddContextPill> {
               Icon(
                 Icons.add_rounded,
                 size: 13.5,
-                color: _hovered ? theme.foreground : theme.mutedForeground,
+                color: _hovered ? ai.cyan : theme.mutedForeground,
               ),
               const SizedBox(width: 4),
               Text(

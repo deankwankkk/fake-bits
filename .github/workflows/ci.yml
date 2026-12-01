@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Package dependencies & analyze
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Example gallery analyze & test
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Verify pub.dev dry-run
+        run: flutter pub publish --dry-run

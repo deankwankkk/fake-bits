@@ -1,0 +1,27 @@
+# Build outputs & tooling caches (when .pubignore exists, pub ignores .gitignore)
+build/
+.dart_tool/
+.pub/
+.packages
+coverage/
+doc/api/
+pubspec.lock
+**/pubspec.lock
+**/.dart_tool/
+**/build/
+**/.DS_Store
+.idea/
+*.iml
+.vscode/
+
+# CI, heavy brand posters, and non-example platform shells
+.github/
+assets/brand/fake_bits_brand_sheet.png
+assets/brand/fake_bits_logo_1024.png
+example/macos/
+example/ios/
+example/android/
+example/windows/
+example/linux/
+example/web/icons/
+example/test/

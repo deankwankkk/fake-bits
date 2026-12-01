@@ -1,0 +1,37 @@
+name: fake_bits
+description: "Zero-dependency Flutter UI & motion library: 150+ components, 60 Lordicon-style animated dual-tone icons, AI primitives, Infinite Canvas, Workflows & 9 GLSL shaders."
+version: 0.1.0
+homepage: https://github.com/deankwankkk/fake-bits
+repository: https://github.com/deankwankkk/fake-bits
+issue_tracker: https://github.com/deankwankkk/fake-bits/issues
+topics:
+  - ui
+  - animation
+  - shaders
+  - icons
+  - widgets
+
+environment:
+  sdk: ">=3.8.0 <4.0.0"
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  shaders:
+    - shaders/holo_foil.frag
+    - shaders/aurora.frag
+    - shaders/silk.frag
+    - shaders/iridescence.frag
+    - shaders/liquid_chrome.frag
+    - shaders/plasma.frag
+    - shaders/balatro.frag
+    - shaders/orb.frag
+    - shaders/dark_veil.frag

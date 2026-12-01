@@ -34,6 +34,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.textContaining('SplitTextEffect.blur'), findsWidgets);
 
+    // Clicking sidebar category pill ('卡片') switches BOTH sidebar AND right page
+    await tester.tap(find.text('卡片'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('卡片与 3D'), findsWidgets);
+    expect(find.text('Split Text'), findsNothing);
+
+    // Clicking top navbar 'AI 与画布' syncs sidebar scope & switches page to AI Prompt Composer
+    await tester.tap(find.text('AI 与画布').first);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('AI Prompt Composer'), findsWidgets);
+    expect(find.text('画布'), findsWidgets);
+    expect(find.text('工作流'), findsWidgets);
+
+    // Clicking sidebar category pill '工作流' inside AI & Canvas switches page directly
+    await tester.tap(find.text('工作流').first);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Workflow Node Editor'), findsWidgets);
+
+    // Clicking top navbar '微组件' syncs sidebar scope & switches page to Widgets Dashboard
+    await tester.tap(find.text('微组件').first);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Widgets Bento Overview'), findsWidgets);
+
+    // Clicking top navbar '文档' cleanly returns to Core Docs section
+    await tester.tap(find.text('文档').first);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Split Text'), findsWidgets);
+
     // Open All Components visual catalog in ZH
     await tester.tap(find.text('组件库'));
     await tester.pump(const Duration(milliseconds: 200));

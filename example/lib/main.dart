@@ -82,6 +82,49 @@ class _FlutterBitsGalleryAppState extends State<FlutterBitsGalleryApp> {
 
 enum _SiteRoute { home, catalog, icons, docs }
 
+/// Top-level documentation sections mapped 1:1 with the top navigation bar.
+enum _DocsSection {
+  core(
+    categories: [
+      DemoCategory.text,
+      DemoCategory.cards,
+      DemoCategory.micro,
+      DemoCategory.cursors,
+      DemoCategory.backgrounds,
+      DemoCategory.foundation,
+      DemoCategory.overlays,
+    ],
+    defaultDemoId: 'split_text',
+  ),
+  aiCanvas(
+    categories: [
+      DemoCategory.ai,
+      DemoCategory.canvas,
+      DemoCategory.workflow,
+    ],
+    defaultDemoId: 'ai_prompt_composer',
+  ),
+  widgets(
+    categories: [DemoCategory.widgets],
+    defaultDemoId: 'widgets_dashboard',
+  );
+
+  const _DocsSection({
+    required this.categories,
+    required this.defaultDemoId,
+  });
+
+  final List<DemoCategory> categories;
+  final String defaultDemoId;
+
+  static _DocsSection forCategory(DemoCategory category) {
+    for (final s in values) {
+      if (s.categories.contains(category)) return s;
+    }
+    return _DocsSection.core;
+  }
+}
+
 class SiteShell extends StatefulWidget {
   const SiteShell({
     super.key,
@@ -123,7 +166,8 @@ class _SiteShellState extends State<SiteShell> {
   ];
 
   _SiteRoute _route = _SiteRoute.home;
-  String _selectedId = 'ai_prompt_composer';
+  _DocsSection _docsSection = _DocsSection.core;
+  String _selectedId = 'split_text';
   String _sidebarQuery = '';
   DemoCategory? _sidebarCategoryFilter;
   bool _showCode = false;
@@ -131,7 +175,34 @@ class _SiteShellState extends State<SiteShell> {
   int _replaySeed = 0;
   final Map<String, Map<String, dynamic>> _paramStore = {};
 
+  final ScrollController _docsScrollCtrl = ScrollController();
+  final ScrollController _sidebarScrollCtrl = ScrollController();
+  final TextEditingController _sidebarSearchCtrl = TextEditingController();
+  final Map<String, GlobalKey> _sidebarItemKeys = {};
+
+  @override
+  void dispose() {
+    _docsScrollCtrl.dispose();
+    _sidebarScrollCtrl.dispose();
+    _sidebarSearchCtrl.dispose();
+    super.dispose();
+  }
+
   DemoSpec get _current => _allDemos.firstWhere((e) => e.id == _selectedId);
+
+  List<DemoSpec> _demosInSection(_DocsSection section) {
+    final ordered = <DemoSpec>[];
+    for (final cat in section.categories) {
+      ordered.addAll(_allDemos.where((e) => e.category == cat));
+    }
+    return ordered;
+  }
+
+  String _sectionLabel(SiteI18n i18n, _DocsSection section) => switch (section) {
+        _DocsSection.core => i18n.navDocs,
+        _DocsSection.aiCanvas => i18n.navAiCanvas,
+        _DocsSection.widgets => i18n.navWidgets,
+      };
 
   Map<String, dynamic> _paramsFor(DemoSpec demo) {
     return _paramStore.putIfAbsent(demo.id, demo.initialParams);
@@ -151,14 +222,121 @@ class _SiteShellState extends State<SiteShell> {
     });
   }
 
-  void _openDoc(String id) {
+  void _scrollDocsToTop() {
+    if (_docsScrollCtrl.hasClients) {
+      _docsScrollCtrl.jumpTo(0);
+    }
+  }
+
+  void _scrollSidebarToTop() {
+    if (_sidebarScrollCtrl.hasClients) {
+      _sidebarScrollCtrl.jumpTo(0);
+    }
+  }
+
+  void _ensureSidebarItemVisible(String id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _sidebarItemKeys[id]?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          alignment: 0.25,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  void _clearSidebarSearch() {
+    _sidebarQuery = '';
+    if (_sidebarSearchCtrl.text.isNotEmpty) {
+      _sidebarSearchCtrl.clear();
+    }
+  }
+
+  void _openDoc(String id, {bool scrollSidebar = true}) {
+    final target = _allDemos.firstWhere(
+      (e) => e.id == id,
+      orElse: () => _allDemos.first,
+    );
+    final targetSection = _DocsSection.forCategory(target.category);
     setState(() {
       _route = _SiteRoute.docs;
-      _selectedId = id;
+      _docsSection = targetSection;
+      _selectedId = target.id;
+      if (_sidebarCategoryFilter != null &&
+          _sidebarCategoryFilter != target.category) {
+        _sidebarCategoryFilter = null;
+      }
+      if (_sidebarQuery.trim().isNotEmpty) {
+        final q = _sidebarQuery.trim().toLowerCase();
+        if (!target.title.toLowerCase().contains(q) &&
+            !target.subtitle.toLowerCase().contains(q)) {
+          _clearSidebarSearch();
+        }
+      }
       _showCode = false;
       _compactViewport = false;
       _replaySeed++;
     });
+    _scrollDocsToTop();
+    if (scrollSidebar) {
+      _ensureSidebarItemVisible(target.id);
+    }
+  }
+
+  void _openDocsSection(_DocsSection section) {
+    final sectionDemos = _demosInSection(section);
+    final keepCurrent = _DocsSection.forCategory(_current.category) == section;
+    final targetId = keepCurrent
+        ? _current.id
+        : sectionDemos.any((e) => e.id == section.defaultDemoId)
+            ? section.defaultDemoId
+            : sectionDemos.first.id;
+    setState(() {
+      _route = _SiteRoute.docs;
+      _docsSection = section;
+      _sidebarCategoryFilter = null;
+      _clearSidebarSearch();
+      _selectedId = targetId;
+      _showCode = false;
+      _compactViewport = false;
+      _replaySeed++;
+    });
+    _scrollDocsToTop();
+    if (keepCurrent) {
+      _ensureSidebarItemVisible(targetId);
+    } else {
+      _scrollSidebarToTop();
+    }
+  }
+
+  void _selectSidebarCategory(DemoCategory? cat) {
+    final sectionDemos = _demosInSection(_docsSection);
+    final targetMatches = cat == null
+        ? sectionDemos
+        : sectionDemos.where((e) => e.category == cat).toList();
+    String nextId = _selectedId;
+    var switchedDoc = false;
+    if (cat != null && _current.category != cat && targetMatches.isNotEmpty) {
+      nextId = targetMatches.first.id;
+      switchedDoc = true;
+    }
+    setState(() {
+      _sidebarCategoryFilter = cat;
+      if (switchedDoc) {
+        _selectedId = nextId;
+        _showCode = false;
+        _compactViewport = false;
+        _replaySeed++;
+      }
+    });
+    _scrollSidebarToTop();
+    if (switchedDoc) {
+      _scrollDocsToTop();
+    }
   }
 
   void _openSearchPalette() {
@@ -303,30 +481,23 @@ class _SiteShellState extends State<SiteShell> {
                   _NavLink(
                     label: i18n.navDocs,
                     active: _route == _SiteRoute.docs &&
-                        _current.category != DemoCategory.ai &&
-                        _current.category != DemoCategory.canvas &&
-                        _current.category != DemoCategory.workflow &&
-                        _current.category != DemoCategory.widgets,
-                    onTap: () => _openDoc('split_text'),
+                        _docsSection == _DocsSection.core,
+                    onTap: () => _openDocsSection(_DocsSection.core),
                   ),
-                  if (!compactNav) ...[
-                    const SizedBox(width: 14),
-                    _NavLink(
-                      label: i18n.navAiCanvas,
-                      active: _route == _SiteRoute.docs &&
-                          (_current.category == DemoCategory.ai ||
-                              _current.category == DemoCategory.canvas ||
-                              _current.category == DemoCategory.workflow),
-                      onTap: () => _openDoc('ai_prompt_composer'),
-                    ),
-                    const SizedBox(width: 14),
-                    _NavLink(
-                      label: i18n.navWidgets,
-                      active: _route == _SiteRoute.docs &&
-                          _current.category == DemoCategory.widgets,
-                      onTap: () => _openDoc('widgets_dashboard'),
-                    ),
-                  ],
+                  const SizedBox(width: 14),
+                  _NavLink(
+                    label: i18n.navAiCanvas,
+                    active: _route == _SiteRoute.docs &&
+                        _docsSection == _DocsSection.aiCanvas,
+                    onTap: () => _openDocsSection(_DocsSection.aiCanvas),
+                  ),
+                  const SizedBox(width: 14),
+                  _NavLink(
+                    label: i18n.navWidgets,
+                    active: _route == _SiteRoute.docs &&
+                        _docsSection == _DocsSection.widgets,
+                    onTap: () => _openDocsSection(_DocsSection.widgets),
+                  ),
                 ],
               ),
             ),
@@ -374,9 +545,15 @@ class _SiteShellState extends State<SiteShell> {
     final screenW = MediaQuery.sizeOf(context).width;
     final showRightToc = screenW >= 1180;
     final demo = _current;
-    final idx = _allDemos.indexOf(demo);
-    final prev = idx > 0 ? _allDemos[idx - 1] : null;
-    final next = idx < _allDemos.length - 1 ? _allDemos[idx + 1] : null;
+    final pagerPool = _sidebarCategoryFilter != null
+        ? _demosInSection(_docsSection)
+            .where((e) => e.category == _sidebarCategoryFilter)
+            .toList()
+        : _demosInSection(_docsSection);
+    final idx = pagerPool.indexOf(demo);
+    final prev = idx > 0 ? pagerPool[idx - 1] : null;
+    final next =
+        (idx >= 0 && idx < pagerPool.length - 1) ? pagerPool[idx + 1] : null;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,6 +561,7 @@ class _SiteShellState extends State<SiteShell> {
         _buildDocsSidebar(theme),
         Expanded(
           child: SingleChildScrollView(
+            controller: _docsScrollCtrl,
             padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
             child: Center(
               child: ConstrainedBox(
@@ -395,10 +573,15 @@ class _SiteShellState extends State<SiteShell> {
                     BitsBreadcrumb(
                       items: [
                         BitsBreadcrumbItem(
-                          label: i18n.navDocs,
-                          onTap: () => setState(() => _route = _SiteRoute.home),
+                          label: _sectionLabel(i18n, _docsSection),
+                          onTap: () => _selectSidebarCategory(null),
                         ),
-                        BitsBreadcrumbItem(label: i18n.categoryLabel(demo.category)),
+                        BitsBreadcrumbItem(
+                          label: i18n.categoryLabel(demo.category),
+                          onTap: _docsSection.categories.length > 1
+                              ? () => _selectSidebarCategory(demo.category)
+                              : null,
+                        ),
                         BitsBreadcrumbItem(label: demo.title),
                       ],
                     ),
@@ -699,7 +882,8 @@ class _SiteShellState extends State<SiteShell> {
   Widget _buildDocsSidebar(BitsThemeData theme) {
     final i18n = SiteI18n.of(context);
     final q = _sidebarQuery.trim().toLowerCase();
-    final filtered = _allDemos.where((e) {
+    final sectionDemos = _demosInSection(_docsSection);
+    final filtered = sectionDemos.where((e) {
       if (_sidebarCategoryFilter != null &&
           e.category != _sidebarCategoryFilter) {
         return false;
@@ -710,14 +894,10 @@ class _SiteShellState extends State<SiteShell> {
           i18n.demoSubtitle(e).toLowerCase().contains(q);
     }).toList();
 
+    final showCategoryPills = _docsSection.categories.length > 1;
     final quickFilterCats = <DemoCategory?>[
       null,
-      DemoCategory.text,
-      DemoCategory.cards,
-      DemoCategory.micro,
-      DemoCategory.cursors,
-      DemoCategory.backgrounds,
-      DemoCategory.ai,
+      ..._docsSection.categories,
     ];
 
     return Container(
@@ -745,12 +925,13 @@ class _SiteShellState extends State<SiteShell> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
+                      controller: _sidebarSearchCtrl,
                       onChanged: (v) => setState(() => _sidebarQuery = v),
                       style: TextStyle(fontSize: 12.5, color: theme.foreground),
                       decoration: InputDecoration(
                         isCollapsed: true,
                         border: InputBorder.none,
-                        hintText: i18n.filterComponentsHint(_allDemos.length),
+                        hintText: i18n.filterComponentsHint(sectionDemos.length),
                         hintStyle: TextStyle(
                           fontSize: 12.5,
                           color: theme.mutedForeground.withValues(alpha: 0.75),
@@ -758,62 +939,76 @@ class _SiteShellState extends State<SiteShell> {
                       ),
                     ),
                   ),
+                  if (_sidebarQuery.isNotEmpty)
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(_clearSidebarSearch),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: theme.mutedForeground,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-            child: Wrap(
-              spacing: 5,
-              runSpacing: 5,
-              children: [
-                for (final cat in quickFilterCats)
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () =>
-                          setState(() => _sidebarCategoryFilter = cat),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _sidebarCategoryFilter == cat
-                              ? theme.foreground
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(
+          if (showCategoryPills)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+              child: Wrap(
+                spacing: 5,
+                runSpacing: 5,
+                children: [
+                  for (final cat in quickFilterCats)
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _selectSidebarCategory(cat),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
                             color: _sidebarCategoryFilter == cat
                                 ? theme.foreground
-                                : theme.border,
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: _sidebarCategoryFilter == cat
+                                  ? theme.foreground
+                                  : theme.border,
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          i18n.quickFilterLabel(cat),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: _sidebarCategoryFilter == cat
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: _sidebarCategoryFilter == cat
-                                ? theme.background
-                                : theme.mutedForeground,
+                          child: Text(
+                            i18n.quickFilterLabel(cat),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: _sidebarCategoryFilter == cat
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: _sidebarCategoryFilter == cat
+                                  ? theme.background
+                                  : theme.mutedForeground,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
           Expanded(
             child: ListView(
+              controller: _sidebarScrollCtrl,
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 28),
               children: [
-                for (final cat in DemoCategory.values) ...[
+                for (final cat in _docsSection.categories) ...[
                   if (filtered.any((e) => e.category == cat)) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(10, 14, 10, 5),
@@ -846,9 +1041,13 @@ class _SiteShellState extends State<SiteShell> {
                     for (final entry
                         in filtered.where((e) => e.category == cat))
                       _DocsSidebarItem(
+                        key: _sidebarItemKeys.putIfAbsent(
+                          entry.id,
+                          GlobalKey.new,
+                        ),
                         title: entry.title,
                         selected: entry.id == _selectedId,
-                        onTap: () => _openDoc(entry.id),
+                        onTap: () => _openDoc(entry.id, scrollSidebar: false),
                       ),
                   ],
                 ],
@@ -1183,6 +1382,7 @@ class _CompactPresetDropdown extends StatelessWidget {
 
 class _DocsSidebarItem extends StatefulWidget {
   const _DocsSidebarItem({
+    super.key,
     required this.title,
     required this.selected,
     required this.onTap,

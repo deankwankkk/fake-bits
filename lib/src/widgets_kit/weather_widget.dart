@@ -202,18 +202,24 @@ class _BitsWeatherWidgetState extends State<BitsWeatherWidget>
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '${widget.temperature}${widget.unit}',
-                style: TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.w400,
-                  letterSpacing: -2.2,
-                  height: 1.0,
-                  color: theme.foreground,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Text(
+                    '${widget.temperature}${widget.unit}',
+                    style: TextStyle(
+                      fontSize: 44,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -2.2,
+                      height: 1.0,
+                      color: theme.foreground,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(
@@ -224,7 +230,7 @@ class _BitsWeatherWidgetState extends State<BitsWeatherWidget>
                       value: '${widget.high}${widget.unit}',
                       theme: theme,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     _RangeBadge(
                       prefix: 'L',
                       value: '${widget.low}${widget.unit}',

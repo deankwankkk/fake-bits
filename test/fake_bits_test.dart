@@ -793,4 +793,190 @@ void main() {
     expect(midColor.g, greaterThan(0.85));
     expect(midColor.b, greaterThan(0.85));
   });
+
+  testWidgets('Expanded Neural AI suite (19 components) renders cleanly',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      BitsTheme(
+        data: BitsThemeData.dark(preset: BitsColorPreset.linear),
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  const AiLiveOrbHUD(
+                    state: AiOrbPresenceState.vision,
+                    subtitle: 'Inspecting shader uniforms...',
+                  ),
+                  const SizedBox(height: 16),
+                  const AiAgentOrchestrator(
+                    goal: 'Verify multi-agent topology',
+                    agents: [
+                      AiAgentNode(
+                        id: 'a1',
+                        name: 'Planner',
+                        role: 'Architect',
+                        status: AiAgentNodeStatus.completed,
+                        currentTask: 'Done',
+                        tokensUsed: 1200,
+                        latencyMs: 320,
+                        logs: ['Planned'],
+                      ),
+                      AiAgentNode(
+                        id: 'a2',
+                        name: 'Coder',
+                        role: 'Engineer',
+                        status: AiAgentNodeStatus.executing,
+                        currentTask: 'Building',
+                        tokensUsed: 2400,
+                        latencyMs: 540,
+                        logs: ['Compiling'],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  AiArtifactCanvas(
+                    title: 'Demo Artifact',
+                    versions: [
+                      AiArtifactVersion(
+                        versionLabel: 'v1',
+                        summary: 'Initial',
+                        code: 'void main() {}',
+                        previewBuilder: (_) => const Text('Preview'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const AiDiffReviewer(
+                    filename: 'main.dart',
+                    hunks: [
+                      AiDiffHunk(
+                        id: 'h1',
+                        header: '@@ -1,1 +1,2 @@',
+                        lines: [
+                          AiDiffLine(
+                            kind: AiDiffLineKind.removed,
+                            oldLineNumber: 1,
+                            content: 'old();',
+                          ),
+                          AiDiffLine(
+                            kind: AiDiffLineKind.added,
+                            newLineNumber: 1,
+                            content: 'updated();',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const AiApprovalGate(
+                    actionTitle: 'Deploy Web Build',
+                    command: 'flutter build web --release',
+                    riskLevel: AiRiskLevel.high,
+                    impacts: [
+                      AiApprovalImpactItem(
+                        label: 'Pages',
+                        detail: 'Publishes static site',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const AiResearchCitationPanel(
+                    query: 'Impeller shaders',
+                    sourcesScanned: 12,
+                    claims: [
+                      AiGroundedClaim(
+                        claim: 'Compiles ahead of time.',
+                        sourceIndices: [1],
+                        confidence: 0.96,
+                      ),
+                    ],
+                    sources: [
+                      AiResearchSource(
+                        index: 1,
+                        title: 'Flutter Shaders',
+                        domain: 'docs.flutter.dev',
+                        snippet: 'FragmentProgram AOT compilation.',
+                        relevance: 0.98,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const AiMemoryVault(
+                    entries: [
+                      AiMemoryEntry(
+                        id: 'mem1',
+                        title: 'Zero Deps',
+                        content: 'No external packages.',
+                        scope: AiMemoryScope.global,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const AiPromptTemplateLab(
+                    template: 'Review {{target}} as {{role}}.',
+                    variables: [
+                      AiPromptVariable(
+                        key: 'target',
+                        label: 'Target',
+                        value: 'AI Suite',
+                        presets: ['AI Suite', 'Shaders'],
+                      ),
+                      AiPromptVariable(
+                        key: 'role',
+                        label: 'Role',
+                        value: 'Architect',
+                        presets: ['Architect'],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const AiQuickRewriteBar(),
+                  const SizedBox(height: 12),
+                  const Wrap(
+                    spacing: 8,
+                    children: [
+                      AiTokenSpeedMeter(),
+                      AiConfidencePill(score: 0.92),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const AiSlashCommandPalette(maxHeight: 180),
+                  const SizedBox(height: 16),
+                  const AiThinkingBlock(
+                    isThinking: true,
+                    initialViewMode: AiThinkingViewMode.neuralMap,
+                    initiallyExpanded: true,
+                    steps: ['Step 1', 'Step 2', 'Step 3'],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byType(AiLiveOrbHUD), findsOneWidget);
+    expect(find.byType(AiAgentOrchestrator), findsOneWidget);
+    expect(find.byType(AiArtifactCanvas), findsOneWidget);
+    expect(find.byType(AiDiffReviewer), findsOneWidget);
+    expect(find.byType(AiApprovalGate), findsOneWidget);
+    expect(find.byType(AiResearchCitationPanel), findsOneWidget);
+    expect(find.byType(AiMemoryVault), findsOneWidget);
+    expect(find.byType(AiPromptTemplateLab), findsOneWidget);
+    expect(find.byType(AiQuickRewriteBar), findsOneWidget);
+    expect(find.byType(AiTokenSpeedMeter), findsOneWidget);
+    expect(find.byType(AiConfidencePill), findsOneWidget);
+    expect(find.byType(AiSlashCommandPalette), findsOneWidget);
+    expect(find.byType(AiThinkingBlock), findsOneWidget);
+  });
 }

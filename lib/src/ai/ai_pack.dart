@@ -1,8 +1,17 @@
+export 'ai_agent_orchestrator.dart';
+export 'ai_approval_gate.dart';
+export 'ai_artifact_canvas.dart';
 export 'ai_chat_bubble.dart';
 export 'ai_code_block.dart';
 export 'ai_context_pill_bar.dart';
+export 'ai_diff_reviewer.dart';
+export 'ai_live_orb_hud.dart';
+export 'ai_memory_vault.dart';
+export 'ai_micro_kit.dart';
 export 'ai_model_selector.dart';
 export 'ai_prompt_composer.dart';
+export 'ai_prompt_template_lab.dart';
+export 'ai_research_citation_panel.dart';
 export 'ai_streaming_text.dart';
 export 'ai_suggestion_chips.dart';
 export 'ai_thinking_block.dart';

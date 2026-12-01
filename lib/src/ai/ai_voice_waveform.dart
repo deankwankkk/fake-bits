@@ -14,9 +14,12 @@ enum AiVoiceState {
   speaking,
 }
 
-/// Live animated multi-bar voice recording / AI audio speaking visualizer with
-/// an interactive living [AiPrismOrb] toggle, dual-layer neural acoustic
-/// spectrum + harmonic ribbon, and smooth frequency bar interpolation.
+/// Symmetric Spatial Acoustic Studio voice visualizer featuring a centered
+/// focal holographic [AiPrismOrb] with expanding sonar shockwave rings, left &
+/// right mirrored dual-layer spectrum wings, a continuous glowing harmonic
+/// aurora silk ribbon flowing behind the orb, a live acoustic telemetry strip
+/// (status pill, animated dB & frequency readout, and clock), and an optional
+/// live transcript caption bar.
 class AiVoiceWaveform extends StatefulWidget {
   const AiVoiceWaveform({
     super.key,
@@ -34,9 +37,12 @@ class AiVoiceWaveform extends StatefulWidget {
     this.listeningLabel = 'Listening...',
     this.speakingLabel = 'Speaking...',
     this.activeColor,
+    this.transcript,
+    this.showTelemetry = true,
+    this.sampleRateLabel = '48 kHz',
   });
 
-  /// Controlled voice state. When `null`, tapping the orb button toggles
+  /// Controlled voice state. When `null`, tapping the focal orb toggles
   /// internal state between [AiVoiceState.idle] and [AiVoiceState.listening].
   final AiVoiceState? state;
   final ValueChanged<bool>? onToggleMic;
@@ -56,6 +62,16 @@ class AiVoiceWaveform extends StatefulWidget {
   final String listeningLabel;
   final String speakingLabel;
   final Color? activeColor;
+
+  /// Optional live caption / transcript displayed in a frosted strip below the
+  /// acoustic telemetry readout.
+  final String? transcript;
+
+  /// Whether to render the live animated dB & sample-rate telemetry pill.
+  final bool showTelemetry;
+
+  /// Sample-rate string rendered in the acoustic telemetry pill.
+  final String sampleRateLabel;
 
   @override
   State<AiVoiceWaveform> createState() => _AiVoiceWaveformState();
@@ -225,6 +241,17 @@ class _AiVoiceWaveformState extends State<AiVoiceWaveform>
     return '$mins:$secs';
   }
 
+  int _computeDbReadout(List<double> bars, double blend) {
+    if (blend < 0.05 || bars.isEmpty) return -60;
+    double sum = 0;
+    for (final v in bars) {
+      sum += v;
+    }
+    final avg = (sum / bars.length).clamp(0.05, 1.0);
+    final liveDb = (-30.0 + avg * 26.0).round().clamp(-32, -3);
+    return (-60 + (liveDb + 60) * blend).round();
+  }
+
   Color _readableAccent(Color color, bool isDark) {
     if (isDark) return color;
     final hsl = HSLColor.fromColor(color);
@@ -239,10 +266,10 @@ class _AiVoiceWaveformState extends State<AiVoiceWaveform>
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final state = _activeState;
     final isSpeaking = state == AiVoiceState.speaking;
-    final effectiveLiveBlend = disableAnimations ? (_isLive ? 1.0 : 0.0) : _liveBlend;
+    final effectiveLiveBlend =
+        disableAnimations ? (_isLive ? 1.0 : 0.0) : _liveBlend;
 
-    final stateTint = widget.activeColor ??
-        (isSpeaking ? ai.violet : ai.cyan);
+    final stateTint = widget.activeColor ?? (isSpeaking ? ai.violet : ai.cyan);
     final readableTint = _readableAccent(stateTint, theme.isDark);
 
     final statusPillText = switch (state) {
@@ -269,8 +296,15 @@ class _AiVoiceWaveformState extends State<AiVoiceWaveform>
 
     final barNaturalWidth = (widget.barCount * widget.barWidth) +
         ((widget.barCount - 1) * widget.barGap);
+    final idealStageWidth = math.max(
+      300.0,
+      barNaturalWidth + (widget.showMicButton ? 118.0 : 28.0),
+    );
+    final stageHeight = math.max(widget.height + 36.0, 82.0);
+    final dbValue = _computeDbReadout(displayBars, effectiveLiveBlend);
 
-    final borderProgress = disableAnimations ? 0.12 : (_timeSeconds * 0.22) % 1.0;
+    final borderProgress =
+        disableAnimations ? 0.12 : (_timeSeconds * 0.22) % 1.0;
     final pulse = disableAnimations
         ? 0.75
         : 0.5 + 0.5 * math.sin(_timeSeconds * (isSpeaking ? 5.2 : 3.6));
@@ -278,317 +312,507 @@ class _AiVoiceWaveformState extends State<AiVoiceWaveform>
     final surfaceBase = Color.lerp(
       theme.surface,
       ai.surfaceTint,
-      theme.isDark ? (0.45 + 0.40 * effectiveLiveBlend) : (0.35 + 0.35 * effectiveLiveBlend),
+      theme.isDark
+          ? (0.48 + 0.38 * effectiveLiveBlend)
+          : (0.36 + 0.34 * effectiveLiveBlend),
     )!;
 
     final haloBorderColor = _isLive
-        ? stateTint.withValues(alpha: theme.isDark ? 0.58 : 0.45)
+        ? stateTint.withValues(alpha: theme.isDark ? 0.65 : 0.50)
         : (_micHovered
-            ? ai.cyan.withValues(alpha: theme.isDark ? 0.45 : 0.38)
+            ? ai.cyan.withValues(alpha: theme.isDark ? 0.50 : 0.42)
             : theme.border);
 
     final haloFill = _isLive
-        ? stateTint.withValues(alpha: theme.isDark ? 0.16 : 0.10)
+        ? stateTint.withValues(alpha: theme.isDark ? 0.18 : 0.12)
         : (_micHovered
-            ? ai.cyan.withValues(alpha: theme.isDark ? 0.10 : 0.07)
+            ? ai.cyan.withValues(alpha: theme.isDark ? 0.12 : 0.08)
             : theme.surfaceElevated);
 
-    return RepaintBoundary(
-      child: CustomPaint(
-        foregroundPainter: AiNeuralBorderPainter(
-          progress: borderProgress,
-          colors: widget.activeColor != null
-              ? [widget.activeColor!, ai.violet, ai.emerald, widget.activeColor!]
-              : ai.spectrum,
-          radius: theme.borderRadiusLg,
-          strokeWidth: 1.5,
-          intensity: effectiveLiveBlend * (theme.isDark ? 0.85 : 0.68),
-        ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: surfaceBase,
-            gradient: _isLive
-                ? LinearGradient(
+    final hasTelemetryRow =
+        widget.showStatusLabel || widget.showTelemetry || (widget.showTimer && _isLive);
+    final hasTranscript =
+        widget.transcript != null && widget.transcript!.trim().isNotEmpty;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final resolvedWidth = constraints.maxWidth.isFinite
+            ? math.min(constraints.maxWidth, math.max(idealStageWidth + 28, 380.0))
+            : idealStageWidth + 28;
+
+        return RepaintBoundary(
+          child: SizedBox(
+            width: resolvedWidth,
+            child: CustomPaint(
+              foregroundPainter: AiNeuralBorderPainter(
+                progress: borderProgress,
+                colors: widget.activeColor != null
+                    ? [
+                        widget.activeColor!,
+                        ai.violet,
+                        ai.emerald,
+                        widget.activeColor!,
+                      ]
+                    : ai.spectrum,
+                radius: theme.borderRadiusLg,
+                strokeWidth: 1.5,
+                intensity: effectiveLiveBlend * (theme.isDark ? 0.85 : 0.68),
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: surfaceBase,
+                  gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
                       Color.lerp(
                         surfaceBase,
                         stateTint,
-                        theme.isDark ? 0.08 : 0.05,
+                        (theme.isDark ? 0.09 : 0.05) *
+                            (0.35 + 0.65 * effectiveLiveBlend),
                       )!,
                       surfaceBase,
                       Color.lerp(
                         surfaceBase,
                         isSpeaking ? ai.cyan : ai.violet,
-                        theme.isDark ? 0.07 : 0.04,
+                        (theme.isDark ? 0.08 : 0.05) *
+                            (0.35 + 0.65 * effectiveLiveBlend),
                       )!,
                     ],
-                  )
-                : null,
-            borderRadius: theme.borderRadiusLg,
-            border: Border.all(
-              color: _isLive
-                  ? stateTint.withValues(alpha: theme.isDark ? 0.24 : 0.20)
-                  : theme.border,
-            ),
-            boxShadow: _isLive
-                ? [
-                    BoxShadow(
-                      color: stateTint.withValues(
-                        alpha: (theme.isDark ? 0.18 : 0.10) * effectiveLiveBlend,
-                      ),
-                      blurRadius: 24,
-                      spreadRadius: -4,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.showMicButton) ...[
-                MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  onEnter: (_) => setState(() => _micHovered = true),
-                  onExit: (_) => setState(() => _micHovered = false),
-                  child: GestureDetector(
-                    onTap: _handleMicTap,
-                    behavior: HitTestBehavior.opaque,
-                    child: AnimatedContainer(
-                      duration: disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: haloFill,
-                        border: Border.all(
-                          color: haloBorderColor,
-                          width: _isLive ? 1.4 : 1.0,
-                        ),
-                        boxShadow: [
+                  ),
+                  borderRadius: theme.borderRadiusLg,
+                  border: Border.all(
+                    color: _isLive
+                        ? stateTint.withValues(alpha: theme.isDark ? 0.26 : 0.20)
+                        : theme.border,
+                  ),
+                  boxShadow: _isLive
+                      ? [
                           BoxShadow(
                             color: stateTint.withValues(
-                              alpha: _isLive
-                                  ? (theme.isDark
-                                      ? 0.24 + 0.14 * pulse
-                                      : 0.16 + 0.08 * pulse)
-                                  : (_micHovered
-                                      ? (theme.isDark ? 0.16 : 0.10)
-                                      : 0.0),
+                              alpha: (theme.isDark ? 0.20 : 0.11) *
+                                  effectiveLiveBlend,
                             ),
-                            blurRadius: _isLive ? 18 : 12,
-                            spreadRadius: _isLive ? 1 : 0,
+                            blurRadius: 26,
+                            spreadRadius: -4,
                           ),
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.none,
-                        children: [
-                          AiPrismOrb(
-                            size: 46,
-                            active: _isLive,
-                            speaking: isSpeaking,
-                          ),
-                          Positioned(
-                            right: 1,
-                            bottom: 1,
-                            child: Container(
-                              width: 17,
-                              height: 17,
-                              decoration: BoxDecoration(
-                                color: theme.isDark
-                                    ? const Color(0xFF0E1117)
-                                    : theme.surface,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: _isLive
-                                      ? stateTint.withValues(alpha: 0.85)
-                                      : theme.borderStrong,
-                                  width: 1.1,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: Icon(
-                                state == AiVoiceState.listening
-                                    ? Icons.stop_rounded
-                                    : isSpeaking
-                                        ? Icons.graphic_eq_rounded
-                                        : Icons.mic_none_rounded,
-                                size: 10.5,
-                                color: _isLive ? readableTint : theme.foreground,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                        ]
+                      : null,
                 ),
-                const SizedBox(width: 14),
-              ],
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (widget.showStatusLabel || widget.showTimer)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                child: ClipRRect(
+                  borderRadius: theme.borderRadiusLg,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Symmetric Spatial Acoustic Stage:
+                      //    Aurora silk ribbon + Sonar shockwave rings +
+                      //    Mirrored L/R Spectrum Wings + Centered Focal Orb
+                      SizedBox(
+                        height: stageHeight,
+                        child: Stack(
+                          alignment: Alignment.center,
                           children: [
-                            if (widget.showStatusLabel) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2.5,
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: _SpatialAcousticStagePainter(
+                                  bars: displayBars,
+                                  barWidth: widget.barWidth,
+                                  barGap: widget.barGap,
+                                  ai: ai,
+                                  customActiveColor: widget.activeColor,
+                                  idleColor: theme.mutedForeground
+                                      .withValues(alpha: 0.36),
+                                  isLive: _isLive,
+                                  isSpeaking: isSpeaking,
+                                  isDark: theme.isDark,
+                                  phase: disableAnimations ? 0.0 : _timeSeconds,
+                                  liveBlend: effectiveLiveBlend,
+                                  centerClearanceRadius:
+                                      widget.showMicButton ? 40.0 : 0.0,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: _isLive
-                                      ? stateTint.withValues(
-                                          alpha: theme.isDark ? 0.16 : 0.11,
-                                        )
-                                      : theme.surfaceElevated,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: _isLive
-                                        ? stateTint.withValues(
-                                            alpha: theme.isDark ? 0.42 : 0.34,
-                                          )
-                                        : theme.border,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        color: _isLive
-                                            ? stateTint
-                                            : theme.mutedForeground,
-                                        shape: BoxShape.circle,
-                                        boxShadow: _isLive
-                                            ? [
-                                                BoxShadow(
-                                                  color: stateTint.withValues(
-                                                    alpha: 0.45 + 0.4 * pulse,
-                                                  ),
-                                                  blurRadius: 6,
-                                                  spreadRadius: 0.8,
-                                                ),
-                                              ]
-                                            : null,
+                              ),
+                            ),
+                            if (widget.showMicButton)
+                              MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                onEnter: (_) =>
+                                    setState(() => _micHovered = true),
+                                onExit: (_) =>
+                                    setState(() => _micHovered = false),
+                                child: GestureDetector(
+                                  onTap: _handleMicTap,
+                                  behavior: HitTestBehavior.opaque,
+                                  child: AnimatedContainer(
+                                    duration: disableAnimations
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 180),
+                                    width: 60,
+                                    height: 60,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: haloFill,
+                                      border: Border.all(
+                                        color: haloBorderColor,
+                                        width: _isLive ? 1.5 : 1.0,
                                       ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: stateTint.withValues(
+                                            alpha: _isLive
+                                                ? (theme.isDark
+                                                    ? 0.28 + 0.16 * pulse
+                                                    : 0.18 + 0.10 * pulse)
+                                                : (_micHovered
+                                                    ? (theme.isDark ? 0.18 : 0.12)
+                                                    : 0.0),
+                                          ),
+                                          blurRadius: _isLive ? 22 : 14,
+                                          spreadRadius: _isLive ? 1.5 : 0,
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      statusPillText,
-                                      style: TextStyle(
-                                        color: _isLive
-                                            ? readableTint
-                                            : theme.mutedForeground,
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.65,
-                                      ),
+                                    alignment: Alignment.center,
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        AiPrismOrb(
+                                          size: 48,
+                                          active: _isLive,
+                                          speaking: isSpeaking,
+                                        ),
+                                        Positioned(
+                                          right: 0,
+                                          bottom: 0,
+                                          child: Container(
+                                            width: 18,
+                                            height: 18,
+                                            decoration: BoxDecoration(
+                                              color: theme.isDark
+                                                  ? const Color(0xFF0E1117)
+                                                  : theme.surface,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: _isLive
+                                                    ? stateTint.withValues(
+                                                        alpha: 0.85,
+                                                      )
+                                                    : theme.borderStrong,
+                                                width: 1.1,
+                                              ),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Icon(
+                                              state == AiVoiceState.listening
+                                                  ? Icons.stop_rounded
+                                                  : isSpeaking
+                                                      ? Icons.graphic_eq_rounded
+                                                      : Icons.mic_none_rounded,
+                                              size: 10.5,
+                                              color: _isLive
+                                                  ? readableTint
+                                                  : theme.foreground,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  statusText,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _isLive
-                                        ? theme.foreground
-                                        : theme.mutedForeground,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
-                            ],
-                            if (widget.showTimer && _isLive) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.surfaceElevated,
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(
-                                    color: stateTint.withValues(alpha: 0.25),
-                                  ),
-                                ),
-                                child: Text(
-                                  _formatClock(_elapsedSeconds),
-                                  style: TextStyle(
-                                    color: readableTint,
-                                    fontSize: 10.5,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: barNaturalWidth,
-                        minWidth: math.min(barNaturalWidth, 80),
-                      ),
-                      child: SizedBox(
-                        height: widget.height,
-                        width: barNaturalWidth,
-                        child: CustomPaint(
-                          painter: _WaveformBarsPainter(
-                            bars: displayBars,
-                            barWidth: widget.barWidth,
-                            barGap: widget.barGap,
-                            ai: ai,
-                            customActiveColor: widget.activeColor,
-                            idleColor:
-                                theme.mutedForeground.withValues(alpha: 0.36),
-                            isLive: _isLive,
-                            isSpeaking: isSpeaking,
-                            isDark: theme.isDark,
-                            phase: disableAnimations ? 0.0 : _timeSeconds,
-                            liveBlend: effectiveLiveBlend,
+
+                      // 2. Live Acoustic Telemetry & Transcript Strip
+                      if (hasTelemetryRow || hasTranscript)
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(14, 9, 14, 11),
+                          decoration: BoxDecoration(
+                            color: Color.lerp(
+                              theme.surfaceElevated,
+                              ai.surfaceTint,
+                              theme.isDark ? 0.60 : 0.45,
+                            )!
+                                .withValues(alpha: theme.isDark ? 0.56 : 0.68),
+                            border: Border(
+                              top: BorderSide(
+                                color: _isLive
+                                    ? stateTint.withValues(
+                                        alpha: theme.isDark ? 0.24 : 0.18,
+                                      )
+                                    : theme.border.withValues(
+                                        alpha: theme.isDark ? 0.55 : 0.65,
+                                      ),
+                              ),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (hasTelemetryRow)
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (widget.showStatusLabel)
+                                      Wrap(
+                                        spacing: 7,
+                                        runSpacing: 4,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7.5,
+                                              vertical: 2.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _isLive
+                                                  ? stateTint.withValues(
+                                                      alpha: theme.isDark
+                                                          ? 0.18
+                                                          : 0.12,
+                                                    )
+                                                  : theme.surfaceElevated,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: _isLive
+                                                    ? stateTint.withValues(
+                                                        alpha: theme.isDark
+                                                            ? 0.46
+                                                            : 0.36,
+                                                      )
+                                                    : theme.border,
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Container(
+                                                  width: 6,
+                                                  height: 6,
+                                                  decoration: BoxDecoration(
+                                                    color: _isLive
+                                                        ? stateTint
+                                                        : theme.mutedForeground,
+                                                    shape: BoxShape.circle,
+                                                    boxShadow: _isLive
+                                                        ? [
+                                                            BoxShadow(
+                                                              color: stateTint
+                                                                  .withValues(
+                                                                alpha: 0.45 +
+                                                                    0.4 * pulse,
+                                                              ),
+                                                              blurRadius: 6,
+                                                              spreadRadius: 0.8,
+                                                            ),
+                                                          ]
+                                                        : null,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  statusPillText,
+                                                  style: TextStyle(
+                                                    color: _isLive
+                                                        ? readableTint
+                                                        : theme.mutedForeground,
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    letterSpacing: 0.65,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Text(
+                                            statusText,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: _isLive
+                                                  ? theme.foreground
+                                                  : theme.mutedForeground,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        if (widget.showTelemetry)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 2.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: theme.surface.withValues(
+                                                alpha:
+                                                    theme.isDark ? 0.65 : 0.88,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: _isLive
+                                                    ? stateTint.withValues(
+                                                        alpha: 0.30,
+                                                      )
+                                                    : theme.border,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              '$dbValue dB · ${widget.sampleRateLabel}',
+                                              style: TextStyle(
+                                                color: _isLive
+                                                    ? theme.foreground
+                                                    : theme.mutedForeground,
+                                                fontSize: 10,
+                                                fontFamily: 'monospace',
+                                                fontWeight: FontWeight.w600,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        if (widget.showTimer && _isLive)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6.5,
+                                              vertical: 2.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: theme.surfaceElevated,
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: stateTint.withValues(
+                                                  alpha: 0.28,
+                                                ),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              _formatClock(_elapsedSeconds),
+                                              style: TextStyle(
+                                                color: readableTint,
+                                                fontSize: 10,
+                                                fontFamily: 'monospace',
+                                                fontWeight: FontWeight.w700,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              if (hasTranscript) ...[
+                                if (hasTelemetryRow) const SizedBox(height: 8),
+                                _LiveTranscriptCaptionBar(
+                                  transcript: widget.transcript!,
+                                  accent: stateTint,
+                                  isLive: _isLive,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
+        );
+      },
+    );
+  }
+}
+
+class _LiveTranscriptCaptionBar extends StatelessWidget {
+  const _LiveTranscriptCaptionBar({
+    required this.transcript,
+    required this.accent,
+    required this.isLive,
+  });
+
+  final String transcript;
+  final Color accent;
+  final bool isLive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BitsTheme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: theme.surface.withValues(alpha: theme.isDark ? 0.65 : 0.88),
+        borderRadius: theme.borderRadiusSm,
+        border: Border.all(
+          color: isLive
+              ? accent.withValues(alpha: theme.isDark ? 0.30 : 0.22)
+              : theme.border,
         ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.subtitles_outlined,
+            size: 13,
+            color: isLive ? accent : theme.mutedForeground,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) {
+                return const LinearGradient(
+                  colors: [
+                    Color(0x66FFFFFF),
+                    Color(0xFFFFFFFF),
+                    Color(0xFFFFFFFF),
+                    Color(0x88FFFFFF),
+                  ],
+                  stops: [0.0, 0.05, 0.92, 1.0],
+                ).createShader(bounds);
+              },
+              child: Text(
+                transcript,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: theme.foreground,
+                  fontSize: 12,
+                  height: 1.4,
+                  letterSpacing: -0.05,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _WaveformBarsPainter extends CustomPainter {
-  const _WaveformBarsPainter({
+class _SpatialAcousticStagePainter extends CustomPainter {
+  const _SpatialAcousticStagePainter({
     required this.bars,
     required this.barWidth,
     required this.barGap,
@@ -600,6 +824,7 @@ class _WaveformBarsPainter extends CustomPainter {
     required this.isDark,
     required this.phase,
     required this.liveBlend,
+    required this.centerClearanceRadius,
   });
 
   final List<double> bars;
@@ -613,6 +838,7 @@ class _WaveformBarsPainter extends CustomPainter {
   final bool isDark;
   final double phase;
   final double liveBlend;
+  final double centerClearanceRadius;
 
   List<Color> get _gradientColors {
     if (customActiveColor != null) {
@@ -626,217 +852,384 @@ class _WaveformBarsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (bars.isEmpty || size.isEmpty) return;
-    final centerY = size.height / 2;
-    final maxBarHeight = math.max(4.0, size.height - 6);
-    final totalWidth = (bars.length * barWidth) + ((bars.length - 1) * barGap);
-    final scale = totalWidth > size.width ? size.width / totalWidth : 1.0;
-    final effectiveBarW = barWidth * scale;
-    final effectiveGap = barGap * scale;
-    final renderedWidth =
-        (bars.length * effectiveBarW) + ((bars.length - 1) * effectiveGap);
-    final startX = math.max(0.0, (size.width - renderedWidth) / 2);
 
-    final gradientRect = Rect.fromLTWH(startX, 0, renderedWidth, size.height);
+    final center = Offset(size.width / 2, size.height / 2);
+    final centerY = center.dy;
     final spectrumColors = _gradientColors;
+    final fullRect = Offset.zero & size;
 
-    // Subtle hairline neural acoustic horizon
-    canvas.drawLine(
-      Offset(startX, centerY),
-      Offset(startX + renderedWidth, centerY),
-      Paint()
-        ..color = isLive
-            ? spectrumColors[0].withValues(alpha: isDark ? 0.18 : 0.14)
-            : idleColor.withValues(alpha: 0.22)
-        ..strokeWidth = 1.0,
-    );
-
-    // Layer 1: Mirrored rounded spectrum bars with gradient + soft bloom glow
-    final barShader = LinearGradient(
-      colors: spectrumColors,
-    ).createShader(gradientRect);
-
-    final glowPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..shader = barShader
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5);
-
-    final barPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    double energySum = 0;
-
-    for (var i = 0; i < bars.length; i++) {
-      final level = bars[i].clamp(0.08, 1.0);
-      energySum += level;
-      final h = math.max(effectiveBarW, maxBarHeight * level);
-      final x = startX + i * (effectiveBarW + effectiveGap);
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, centerY - h / 2, effectiveBarW, h),
-        Radius.circular(effectiveBarW / 2),
+    // 0. Radial studio glow behind focal orb
+    if (liveBlend > 0.02) {
+      final glowRadius = math.min(size.width * 0.42, size.height * 1.15);
+      canvas.drawCircle(
+        center,
+        glowRadius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              spectrumColors[0].withValues(
+                alpha: (isDark ? 0.22 : 0.13) * liveBlend,
+              ),
+              spectrumColors[1].withValues(
+                alpha: (isDark ? 0.10 : 0.06) * liveBlend,
+              ),
+              spectrumColors[1].withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromCircle(center: center, radius: glowRadius)),
       );
+    }
 
-      if (liveBlend > 0.05) {
-        // Soft luminous bloom behind active bars
-        if (level > 0.24) {
-          glowPaint.color = Colors.white.withValues(
-            alpha: (liveBlend * (isDark ? 0.55 : 0.30) * level).clamp(0.0, 1.0),
-          );
-          canvas.drawRRect(rect, glowPaint);
-        }
+    // 1. Expanding sonar shockwave rings radiating outward from focal orb
+    if (centerClearanceRadius > 0 && liveBlend > 0.04) {
+      const ringCount = 3;
+      final maxRingRadius = math.min(size.width * 0.34, size.height * 0.68);
+      final minRingRadius = centerClearanceRadius * 0.78;
+      final speed = isSpeaking ? 0.65 : 0.48;
 
-        // Vibrant horizontal gradient bar
-        barPaint
-          ..shader = barShader
-          ..color = Colors.white.withValues(
-            alpha: (0.42 + 0.58 * level).clamp(0.0, 1.0),
-          );
-        canvas.drawRRect(rect, barPaint);
-      } else {
-        barPaint
-          ..shader = null
-          ..color = idleColor;
-        canvas.drawRRect(rect, barPaint);
+      for (var r = 0; r < ringCount; r++) {
+        final progress = (phase * speed + r / ringCount) % 1.0;
+        final radius =
+            minRingRadius + (maxRingRadius - minRingRadius) * progress;
+        final fade = math.pow(1.0 - progress, 1.5).toDouble() * liveBlend;
+        final ringColor =
+            Color.lerp(spectrumColors[0], spectrumColors[1], progress)!;
+
+        canvas.drawCircle(
+          center,
+          radius,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4 * (1.0 - progress * 0.4)
+            ..color = ringColor.withValues(
+              alpha: (isDark ? 0.48 : 0.34) * fade,
+            ),
+        );
       }
     }
 
-    // Layer 2: Silky translucent flowing harmonic sine-wave ribbon when live
-    if (liveBlend > 0.02 && renderedWidth > 12) {
-      final avgEnergy = (energySum / bars.length).clamp(0.18, 1.0);
-      final maxRibbonAmp = (size.height * 0.38) * avgEnergy * liveBlend;
-      const samples = 56;
+    // 2. Subtle hairline acoustic horizon across the studio stage
+    canvas.drawLine(
+      Offset(12, centerY),
+      Offset(size.width - 12, centerY),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            spectrumColors[0].withValues(alpha: 0.0),
+            (isLive ? spectrumColors[0] : idleColor).withValues(
+              alpha: isLive ? (isDark ? 0.24 : 0.16) : 0.20,
+            ),
+            (isLive ? spectrumColors[1] : idleColor).withValues(
+              alpha: isLive ? (isDark ? 0.24 : 0.16) : 0.20,
+            ),
+            spectrumColors[2].withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.22, 0.78, 1.0],
+        ).createShader(fullRect)
+        ..strokeWidth = 1.0,
+    );
 
-      final primaryWave = Path();
-      final secondaryWave = Path();
-      final ribbonFill = Path();
-      final upperPoints = <Offset>[];
-      final lowerPoints = <Offset>[];
+    // 3. Continuous glowing harmonic aurora silk ribbon flowing behind the orb
+    double energySum = 0;
+    for (final v in bars) {
+      energySum += v.clamp(0.08, 1.0);
+    }
+    final avgEnergy = (energySum / bars.length).clamp(0.16, 1.0);
+    final ribbonBlend = math.max(liveBlend, 0.18);
+    final maxRibbonAmp =
+        (size.height * 0.34) * (isLive ? avgEnergy : 0.24) * ribbonBlend;
 
-      final speedA = isSpeaking ? 5.6 : 4.2;
-      final speedB = isSpeaking ? 3.4 : 6.1;
+    const samples = 64;
+    final primaryWave = Path();
+    final secondaryWave = Path();
+    final ribbonFill = Path();
+    final upperPoints = <Offset>[];
+    final lowerPoints = <Offset>[];
 
-      for (var s = 0; s <= samples; s++) {
-        final t = s / samples;
-        final x = startX + t * renderedWidth;
-        final env = math.sin(t * math.pi);
-        final y1 = centerY +
-            math.sin(t * math.pi * 4.0 - phase * speedA) *
-                maxRibbonAmp *
-                env;
-        final y2 = centerY +
-            math.sin(t * math.pi * 3.0 + phase * speedB + 1.1) *
-                (maxRibbonAmp * 0.68) *
-                env;
+    final speedA = isSpeaking ? 5.2 : 3.8;
+    final speedB = isSpeaking ? 3.2 : 5.4;
 
-        upperPoints.add(Offset(x, y1));
-        lowerPoints.add(Offset(x, y2));
+    for (var s = 0; s <= samples; s++) {
+      final t = s / samples;
+      final x = 10 + t * (size.width - 20);
+      final env = math.sin(t * math.pi);
+      final y1 = centerY +
+          math.sin(t * math.pi * 4.0 - phase * speedA) * maxRibbonAmp * env;
+      final y2 = centerY +
+          math.sin(t * math.pi * 3.0 + phase * speedB + 1.2) *
+              (maxRibbonAmp * 0.66) *
+              env;
 
-        if (s == 0) {
-          primaryWave.moveTo(x, y1);
-          secondaryWave.moveTo(x, y2);
-        } else {
-          primaryWave.lineTo(x, y1);
-          secondaryWave.lineTo(x, y2);
-        }
+      upperPoints.add(Offset(x, y1));
+      lowerPoints.add(Offset(x, y2));
+
+      if (s == 0) {
+        primaryWave.moveTo(x, y1);
+        secondaryWave.moveTo(x, y2);
+      } else {
+        primaryWave.lineTo(x, y1);
+        secondaryWave.lineTo(x, y2);
       }
+    }
 
-      ribbonFill.moveTo(upperPoints.first.dx, upperPoints.first.dy);
-      for (var i = 1; i < upperPoints.length; i++) {
-        ribbonFill.lineTo(upperPoints[i].dx, upperPoints[i].dy);
-      }
-      for (var i = lowerPoints.length - 1; i >= 0; i--) {
-        ribbonFill.lineTo(lowerPoints[i].dx, lowerPoints[i].dy);
-      }
-      ribbonFill.close();
+    ribbonFill.moveTo(upperPoints.first.dx, upperPoints.first.dy);
+    for (var i = 1; i < upperPoints.length; i++) {
+      ribbonFill.lineTo(upperPoints[i].dx, upperPoints[i].dy);
+    }
+    for (var i = lowerPoints.length - 1; i >= 0; i--) {
+      ribbonFill.lineTo(lowerPoints[i].dx, lowerPoints[i].dy);
+    }
+    ribbonFill.close();
 
-      // Translucent silk ribbon interior fill
-      canvas.drawPath(
-        ribbonFill,
-        Paint()
-          ..style = PaintingStyle.fill
-          ..shader = LinearGradient(
-            colors: [
-              spectrumColors[0].withValues(alpha: 0.0),
-              spectrumColors[0].withValues(
-                alpha: (isDark ? 0.22 : 0.14) * liveBlend,
-              ),
-              spectrumColors[1].withValues(
-                alpha: (isDark ? 0.26 : 0.16) * liveBlend,
-              ),
-              spectrumColors[2].withValues(
-                alpha: (isDark ? 0.20 : 0.12) * liveBlend,
-              ),
-              spectrumColors[2].withValues(alpha: 0.0),
-            ],
-            stops: const [0.0, 0.2, 0.5, 0.8, 1.0],
-          ).createShader(gradientRect),
-      );
+    canvas.drawPath(
+      ribbonFill,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..shader = LinearGradient(
+          colors: [
+            spectrumColors[0].withValues(alpha: 0.0),
+            spectrumColors[0].withValues(
+              alpha: (isDark ? 0.20 : 0.13) * ribbonBlend,
+            ),
+            spectrumColors[1].withValues(
+              alpha: (isDark ? 0.24 : 0.15) * ribbonBlend,
+            ),
+            spectrumColors[2].withValues(
+              alpha: (isDark ? 0.18 : 0.11) * ribbonBlend,
+            ),
+            spectrumColors[2].withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.2, 0.5, 0.8, 1.0],
+        ).createShader(fullRect),
+    );
 
-      // Soft ribbon glow stroke
+    if (liveBlend > 0.04) {
       canvas.drawPath(
         primaryWave,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.2
+          ..strokeWidth = 3.0
           ..strokeCap = StrokeCap.round
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.2)
           ..shader = LinearGradient(
             colors: [
               spectrumColors[0].withValues(alpha: 0.0),
-              spectrumColors[0].withValues(alpha: 0.55 * liveBlend),
-              spectrumColors[1].withValues(alpha: 0.65 * liveBlend),
-              spectrumColors[2].withValues(alpha: 0.55 * liveBlend),
+              spectrumColors[0].withValues(alpha: 0.50 * liveBlend),
+              spectrumColors[1].withValues(alpha: 0.62 * liveBlend),
+              spectrumColors[2].withValues(alpha: 0.50 * liveBlend),
               spectrumColors[2].withValues(alpha: 0.0),
             ],
             stops: const [0.0, 0.18, 0.5, 0.82, 1.0],
-          ).createShader(gradientRect),
+          ).createShader(fullRect),
+      );
+    }
+
+    canvas.drawPath(
+      primaryWave,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isLive ? 1.6 : 1.0
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true
+        ..shader = LinearGradient(
+          colors: [
+            spectrumColors[0].withValues(alpha: 0.0),
+            (isLive ? Colors.white : spectrumColors[0]).withValues(
+              alpha: (isDark ? 0.78 : 0.62) * ribbonBlend,
+            ),
+            spectrumColors[1].withValues(alpha: 0.84 * ribbonBlend),
+            spectrumColors[2].withValues(alpha: 0.78 * ribbonBlend),
+            spectrumColors[2].withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.22, 0.5, 0.8, 1.0],
+        ).createShader(fullRect),
+    );
+
+    canvas.drawPath(
+      secondaryWave,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.05
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true
+        ..shader = LinearGradient(
+          colors: [
+            spectrumColors[2].withValues(alpha: 0.0),
+            spectrumColors[1].withValues(
+              alpha: (isDark ? 0.46 : 0.32) * ribbonBlend,
+            ),
+            spectrumColors[0].withValues(
+              alpha: (isDark ? 0.42 : 0.28) * ribbonBlend,
+            ),
+            spectrumColors[0].withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.32, 0.68, 1.0],
+        ).createShader(fullRect),
+    );
+
+    // 4. Symmetric Left & Right Mirrored Dual-Layer Spectrum Wings
+    final halfCount = math.max(1, (bars.length / 2).floor());
+    final sidePadding = 16.0;
+    final wingAvailableWidth = math.max(
+      12.0,
+      (size.width / 2) - centerClearanceRadius - sidePadding,
+    );
+    final rawWingWidth =
+        (halfCount * barWidth) + (math.max(0, halfCount - 1) * barGap);
+    final scale =
+        rawWingWidth > wingAvailableWidth ? wingAvailableWidth / rawWingWidth : 1.0;
+    final effectiveBarW = math.max(1.8, barWidth * scale);
+    final effectiveGap = math.max(1.4, barGap * scale);
+    final maxBarHeight = math.max(8.0, size.height - 20.0);
+
+    final leftWingRect = Rect.fromLTWH(
+      sidePadding,
+      0,
+      wingAvailableWidth,
+      size.height,
+    );
+    final rightWingRect = Rect.fromLTWH(
+      center.dx + centerClearanceRadius,
+      0,
+      wingAvailableWidth,
+      size.height,
+    );
+
+    final leftShader = LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [spectrumColors[2], spectrumColors[1], spectrumColors[0]],
+    ).createShader(leftWingRect);
+
+    final rightShader = LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [spectrumColors[0], spectrumColors[1], spectrumColors[2]],
+    ).createShader(rightWingRect);
+
+    final glowPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.2);
+    final barPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final capPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    for (var i = 0; i < halfCount; i++) {
+      // Sample from center outward so highest acoustic energy hugs the focal orb
+      final normWing = halfCount <= 1 ? 0.0 : i / (halfCount - 1);
+      final wingTaper = 1.0 - 0.38 * normWing;
+      final sampleIdx =
+          ((0.5 - normWing * 0.45) * (bars.length - 1)).round().clamp(
+                0,
+                bars.length - 1,
+              );
+      final mirrorIdx = (bars.length - 1 - sampleIdx).clamp(0, bars.length - 1);
+      final leftLevel = (bars[sampleIdx].clamp(0.08, 1.0) * wingTaper).clamp(
+        0.08,
+        1.0,
+      );
+      final rightLevel = (bars[mirrorIdx].clamp(0.08, 1.0) * wingTaper).clamp(
+        0.08,
+        1.0,
       );
 
-      // Crisp harmonic primary silk line
-      canvas.drawPath(
-        primaryWave,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.65
-          ..strokeCap = StrokeCap.round
-          ..isAntiAlias = true
-          ..shader = LinearGradient(
-            colors: [
-              spectrumColors[0].withValues(alpha: 0.0),
-              Colors.white.withValues(alpha: (isDark ? 0.82 : 0.68) * liveBlend),
-              spectrumColors[1].withValues(alpha: 0.90 * liveBlend),
-              spectrumColors[2].withValues(alpha: 0.85 * liveBlend),
-              spectrumColors[2].withValues(alpha: 0.0),
-            ],
-            stops: const [0.0, 0.22, 0.5, 0.8, 1.0],
-          ).createShader(gradientRect),
-      );
+      final offsetFromCenter =
+          centerClearanceRadius + 6.0 + i * (effectiveBarW + effectiveGap);
+      final leftX = center.dx - offsetFromCenter - effectiveBarW;
+      final rightX = center.dx + offsetFromCenter;
 
-      // Counter-phase translucent secondary harmonic thread
-      canvas.drawPath(
-        secondaryWave,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.1
-          ..strokeCap = StrokeCap.round
-          ..isAntiAlias = true
-          ..shader = LinearGradient(
-            colors: [
-              spectrumColors[2].withValues(alpha: 0.0),
-              spectrumColors[1].withValues(
-                alpha: (isDark ? 0.52 : 0.36) * liveBlend,
-              ),
-              spectrumColors[0].withValues(
-                alpha: (isDark ? 0.48 : 0.32) * liveBlend,
-              ),
-              spectrumColors[0].withValues(alpha: 0.0),
-            ],
-            stops: const [0.0, 0.32, 0.68, 1.0],
-          ).createShader(gradientRect),
-      );
+      if (leftX >= sidePadding - 2) {
+        _paintBar(
+          canvas: canvas,
+          x: leftX,
+          centerY: centerY,
+          barW: effectiveBarW,
+          maxBarHeight: maxBarHeight,
+          level: leftLevel,
+          shader: leftShader,
+          glowPaint: glowPaint,
+          barPaint: barPaint,
+          capPaint: capPaint,
+          capColor: spectrumColors[0],
+        );
+      }
+
+      if (rightX + effectiveBarW <= size.width - sidePadding + 2) {
+        _paintBar(
+          canvas: canvas,
+          x: rightX,
+          centerY: centerY,
+          barW: effectiveBarW,
+          maxBarHeight: maxBarHeight,
+          level: rightLevel,
+          shader: rightShader,
+          glowPaint: glowPaint,
+          barPaint: barPaint,
+          capPaint: capPaint,
+          capColor: spectrumColors[0],
+        );
+      }
+    }
+  }
+
+  void _paintBar({
+    required Canvas canvas,
+    required double x,
+    required double centerY,
+    required double barW,
+    required double maxBarHeight,
+    required double level,
+    required Shader shader,
+    required Paint glowPaint,
+    required Paint barPaint,
+    required Paint capPaint,
+    required Color capColor,
+  }) {
+    final h = math.max(barW * 1.4, maxBarHeight * level);
+    final top = centerY - h / 2;
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(x, top, barW, h),
+      Radius.circular(barW / 2),
+    );
+
+    if (liveBlend > 0.05) {
+      if (level > 0.22) {
+        glowPaint
+          ..shader = shader
+          ..color = Colors.white.withValues(
+            alpha: (liveBlend * (isDark ? 0.52 : 0.28) * level).clamp(0.0, 1.0),
+          );
+        canvas.drawRRect(rrect, glowPaint);
+      }
+
+      barPaint
+        ..shader = shader
+        ..color = Colors.white.withValues(
+          alpha: (0.44 + 0.56 * level).clamp(0.0, 1.0),
+        );
+      canvas.drawRRect(rrect, barPaint);
+
+      // Luminous specular peak dot above tall active bars
+      if (level > 0.36 && h > 16) {
+        capPaint.color = (isDark ? Colors.white : capColor).withValues(
+          alpha: (0.65 * liveBlend * level).clamp(0.0, 1.0),
+        );
+        canvas.drawCircle(
+          Offset(x + barW / 2, top - 3.2),
+          barW * 0.42,
+          capPaint,
+        );
+      }
+    } else {
+      barPaint
+        ..shader = null
+        ..color = idleColor;
+      canvas.drawRRect(rrect, barPaint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _WaveformBarsPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _SpatialAcousticStagePainter oldDelegate) => true;
 }

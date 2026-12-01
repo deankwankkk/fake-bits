@@ -257,14 +257,32 @@ class SiteI18n {
         '1:1 Aceternity milestone timeline with bold version headers and a glowing scroll-coupled vertical gradient beam.',
     'aceternity_world_map':
         '1:1 Aceternity programmatic dotted world continent map with animated curved Bezier arcs and pulsing city beacons.',
+    'ai_live_orb_hud':
+        'Spatial multimodal AI presence console with a 5-state morphing plasma-glass orb, live caption ribbon, and tactile quick-action dock.',
+    'ai_agent_orchestrator':
+        'Multi-agent swarm mission control radiating animated cubic Bezier energy beams from a coordinator orb to interactive specialist nodes.',
+    'ai_artifact_canvas':
+        'Claude Artifacts & v0-inspired live workbench with Preview/Code/Split draggable panes, version switcher pills, and viewport framing.',
+    'ai_diff_reviewer':
+        'Cursor-style inline AI code diff reviewer featuring Unified/Split modes, per-hunk Accept/Reject controls, and batch decision dock.',
+    'ai_approval_gate':
+        'Human-in-the-loop agent safety gate with risk radar severity badges, command inspection well, blast-radius checklist, and audit banner.',
+    'ai_research_citation_panel':
+        'Perplexity-style deep research source matrix pairing an animated scan funnel with bidirectional claim-to-source grounding highlights.',
+    'ai_memory_vault':
+        'Long-term AI memory capsule vault with Global/Workspace/Session scope filters, confidence bars, pinning, and quick live injection.',
+    'ai_prompt_template_lab':
+        'Interactive prose prompt builder rendering clickable inline {{variable}} capsules, preset switchers, completeness ring, and token compiler.',
+    'ai_micro_kit':
+        'Four composable AI micro-HUD widgets: floating quick-rewrite toolbar, token speed/TTFT meter, groundedness confidence pill, and / command palette.',
     'ai_prompt_composer':
-        'Neural prism prompt composer with rotating conic energy border, top scan beam, live holographic orb, capability pills, and streaming stop ring.',
+        'Spatial dual-deck prompt cockpit featuring a top telemetry ribbon, built-in / slash-command HUD tray, conic energy border, and capability dock.',
     'ai_chat_bubble':
-        'Neural prism chat bubbles featuring a morphing AI orb avatar, top gradient hairline, Perplexity-style numbered citations, and floating action dock.',
+        'Spatial neural thread card with a left gradient telemetry spine, latency/token HUD, and clickable inline citation preview drawers.',
     'ai_streaming_text':
         'Token-by-token streaming text with glowing plasma gradient cursor, trailing token materialization, and live telemetry progress strip.',
     'ai_thinking_block':
-        'Deep chain-of-thought reasoning panel with shimmering header, live holographic orb, sweeping scan beam, and luminous gradient timeline spine.',
+        'Dual-view deep reasoning HUD featuring live phase progress pips (Analyzing/Synthesizing/Verifying) and Timeline vs Neural Map graph toggle.',
     'ai_tool_call_card':
         'MCP & function-calling card with dual-arc neural spinner, top scan beam, server telemetry chips, and pure-Dart JSON syntax highlighting.',
     'ai_code_block':
@@ -272,7 +290,7 @@ class SiteI18n {
     'ai_model_selector':
         'Frosted-glass AI model selector with live neural orb trigger, semantic capability chips, and logarithmic context-window capacity bar.',
     'ai_voice_waveform':
-        'Real-time voice visualizer combining an interactive holographic mic orb, mirrored neon spectrum bars, and flowing harmonic sine ribbons.',
+        'Symmetric spatial acoustic studio centered on an interactive holographic orb with mirrored spectrum wings, aurora ribbon, and live transcript.',
     'ai_suggestion_chips':
         'Pointer-tracking radial-glow prompt starter cards and follow-up suggestion chips with staggered entrance and animated arrows.',
     'ai_context_pill_bar':
@@ -698,7 +716,15 @@ class SiteI18n {
     'Trigger': '触发方式',
     'Streaming Mode': '流式生成模式',
     'Active Thinking': '深度推理思考态',
+    'Reasoning View': '推理视图模式',
     'Voice State': '语音状态',
+    'Presence State': '核心球存在状态',
+    'Orb Size': '全息光球尺寸',
+    'Workbench Mode': '工作台分屏模式',
+    'Diff View': '代码差异视图',
+    'Risk Level': '操作风险等级',
+    'Confidence Score': '事实置信度评分',
+    'Live Telemetry': '实时遥测脉冲',
     'Execution Status': '工具执行状态',
     'Token Interval': 'Token 吐字间隔',
     'Plasma Cursor': '等离子脉冲光标',

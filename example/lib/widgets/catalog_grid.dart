@@ -5,6 +5,7 @@ import '../demos/demo_entry.dart';
 import '../l10n/site_i18n.dart';
 import '../theme/site_palette.dart';
 import 'catalog_visual_preview.dart';
+import 'scroll_perf_scope.dart';
 
 /// Browse-All Components visual showcase gallery (inspired by
 /// ui.aceternity.com/components and reactbits.dev) with live visual thumbnail
@@ -75,8 +76,9 @@ class _AllComponentsCatalogViewState extends State<AllComponentsCatalogView> {
         // 158px live visual preview + ~118px metadata footer
         final aspectRatio = (cardW / 276.0).clamp(0.85, 1.85);
 
-        return CustomScrollView(
-          slivers: [
+        return ScrollPerfScope(
+          child: CustomScrollView(
+            slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 horizontalPad,
@@ -263,17 +265,21 @@ class _AllComponentsCatalogViewState extends State<AllComponentsCatalogView> {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final d = filtered[index];
-                      return _CatalogVisualCard(
-                        key: ValueKey('cat_card_${d.id}'),
-                        demo: d,
-                        onTap: () => widget.onSelectDemo(d.id),
+                      return RepaintBoundary(
+                        child: _CatalogVisualCard(
+                          key: ValueKey('cat_card_${d.id}'),
+                          demo: d,
+                          onTap: () => widget.onSelectDemo(d.id),
+                        ),
                       );
                     },
                     childCount: filtered.length,
+                    addAutomaticKeepAlives: false,
                   ),
                 ),
               ),
           ],
+        ),
         );
       },
     );
@@ -369,8 +375,13 @@ class _CatalogVisualCardState extends State<_CatalogVisualCard> {
     final d = widget.demo;
 
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) {
+        if (ScrollPerfScope.maybeOf(context)?.value == true) return;
+        if (!_hovered) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
       child: SpotlightCard(
         padding: EdgeInsets.zero,
         borderRadius: BorderRadius.circular(18),
@@ -396,9 +407,11 @@ class _CatalogVisualCardState extends State<_CatalogVisualCard> {
                       scale: _hovered ? 1.035 : 1.0,
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
-                      child: CatalogVisualPreview(
-                        demo: d,
-                        palette: pal,
+                      child: ScrollPausedTicker(
+                        child: CatalogVisualPreview(
+                          demo: d,
+                          palette: pal,
+                        ),
                       ),
                     ),
                     // Subtle bottom divider hairline between preview & caption

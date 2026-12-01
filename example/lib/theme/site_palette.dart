@@ -1,6 +1,8 @@
 import 'package:fake_bits/fake_bits.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/scroll_perf_scope.dart';
+
 /// Unified luminous visual palette derived from [BitsThemeData.preset] and
 /// [BitsThemeData.brightness], keeping shaders, beams, spotlights, electric
 /// borders, sparkles, badges, and Logo accents 100% synchronized across
@@ -359,33 +361,37 @@ class SiteAtmosphericBanner extends StatelessWidget {
                 ),
               ),
             ),
-            // Animated curved beam web
+            // Animated curved beam web (pauses cleanly while scrolling)
             Positioned.fill(
               child: IgnorePointer(
                 child: RepaintBoundary(
-                  child: AceternityBackgroundBeams(
-                    beamCount: 9,
-                    speed: 0.85,
-                    trackOpacity: pal.isDark ? 0.14 : 0.09,
-                    strokeWidth: 1.0,
-                    backgroundColor: Colors.transparent,
-                    beamColors: pal.beamColors,
+                  child: ScrollPausedTicker(
+                    child: AceternityBackgroundBeams(
+                      beamCount: 6,
+                      speed: 0.85,
+                      trackOpacity: pal.isDark ? 0.14 : 0.09,
+                      strokeWidth: 1.0,
+                      backgroundColor: Colors.transparent,
+                      beamColors: pal.beamColors,
+                    ),
                   ),
                 ),
               ),
             ),
-            // Twinkling ambient sparkles
+            // Twinkling ambient sparkles (pauses cleanly while scrolling)
             Positioned.fill(
               child: IgnorePointer(
                 child: RepaintBoundary(
-                  child: SparklesCore(
-                    particleDensity: 24,
-                    minSize: 0.6,
-                    maxSize: 1.8,
-                    speed: 0.7,
-                    particleColor: pal.sparkleColor,
-                    backgroundColor: Colors.transparent,
-                    enableHoverRepulse: false,
+                  child: ScrollPausedTicker(
+                    child: SparklesCore(
+                      particleDensity: 14,
+                      minSize: 0.6,
+                      maxSize: 1.8,
+                      speed: 0.7,
+                      particleColor: pal.sparkleColor,
+                      backgroundColor: Colors.transparent,
+                      enableHoverRepulse: false,
+                    ),
                   ),
                 ),
               ),

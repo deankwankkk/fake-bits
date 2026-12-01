@@ -23,6 +23,7 @@ import 'widgets/catalog_grid.dart';
 import 'widgets/customize_panel.dart';
 import 'widgets/home_landing.dart';
 import 'widgets/icons_browser.dart';
+import 'widgets/scroll_perf_scope.dart';
 
 void main() {
   runApp(const FlutterBitsGalleryApp());
@@ -589,9 +590,11 @@ class _SiteShellState extends State<SiteShell> {
         _buildDocsSidebar(theme),
         Expanded(
           child: RepaintBoundary(
-            child: SingleChildScrollView(
-              controller: _docsScrollCtrl,
-              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+            child: ScrollPerfScope(
+              child: SingleChildScrollView(
+                controller: _docsScrollCtrl,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 880),
@@ -734,29 +737,35 @@ class _SiteShellState extends State<SiteShell> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Center(
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
-                                width: _compactViewport ? 420 : double.infinity,
-                                height: demo.stageHeight,
-                                child: ElectricBorder(
-                                  style: ElectricBorderStyle.comet,
-                                  color: pal.primary,
-                                  secondaryColor: pal.secondary,
-                                  borderRadius:
-                                      BorderRadius.circular(theme.radiusLg),
-                                  backgroundColor: stageBg,
-                                  strokeWidth: 1.35,
-                                  glowBlur: pal.isDark ? 10 : 5,
-                                  padding: const EdgeInsets.all(1.5),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      (theme.radiusLg - 1.5)
-                                          .clamp(0, double.infinity),
-                                    ),
-                                    child: ColoredBox(
-                                      color: stageBg,
-                                      child: wrappedStage,
+                              child: RepaintBoundary(
+                                child: ScrollPausedTicker(
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    width: _compactViewport
+                                        ? 420
+                                        : double.infinity,
+                                    height: demo.stageHeight,
+                                    child: ElectricBorder(
+                                      style: ElectricBorderStyle.comet,
+                                      color: pal.primary,
+                                      secondaryColor: pal.secondary,
+                                      borderRadius:
+                                          BorderRadius.circular(theme.radiusLg),
+                                      backgroundColor: stageBg,
+                                      strokeWidth: 1.35,
+                                      glowBlur: pal.isDark ? 10 : 5,
+                                      padding: const EdgeInsets.all(1.5),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          (theme.radiusLg - 1.5)
+                                              .clamp(0, double.infinity),
+                                        ),
+                                        child: ColoredBox(
+                                          color: stageBg,
+                                          child: wrappedStage,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -913,6 +922,7 @@ class _SiteShellState extends State<SiteShell> {
                 ),
               ),
             ),
+          ),
           ),
           ),
         ),

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:fake_bits/fake_bits.dart';
 import 'package:flutter/material.dart';
 
 import '../demos/demo_entry.dart';
 import '../l10n/site_i18n.dart';
 import '../theme/site_palette.dart';
+import 'scroll_perf_scope.dart';
 
 /// High-impact, 100% dogfooded, theme-reactive showcase landing page for
 /// **Fake Bits**.
@@ -33,6 +36,8 @@ class FakeBitsHomeView extends StatefulWidget {
 
 class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
   int _stageIndex = 0;
+  bool _heroAmbientReady = false;
+  Timer? _heroAmbientTimer;
 
   // Interactive micro-physics playground state right on the homepage
   bool _microSwitch = true;
@@ -50,181 +55,265 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    // Defer heavy WebGL shader & particle layer mount until after first paint
+    // so initial landing and immediate scrolling never stall.
+    _heroAmbientTimer = Timer(const Duration(milliseconds: 160), () {
+      if (mounted) {
+        setState(() => _heroAmbientReady = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _heroAmbientTimer?.cancel();
+    super.dispose();
+  }
+
+  Widget _wrapContentSection(Widget child, {bool pauseOnScroll = true}) {
+    final centered = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1140),
+          child: child,
+        ),
+      ),
+    );
+    return RepaintBoundary(
+      child: pauseOnScroll ? ScrollPausedTicker(child: centered) : centered,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
     final i18n = SiteI18n.of(context);
     final pal = SiteAccentPalette.of(theme);
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── 1. Cinematic Theme-Reactive Full-Bleed Hero Theater ───────────
-          _buildHeroTheater(theme, i18n, pal),
+    // Lazy sliver sections: only visible sections mount & run shaders/tickers,
+    // eliminating first-paint freeze and offscreen GPU burn during scrolling.
+    final sectionBuilders = <Widget Function()>[
+      // 0: Cinematic Theme-Reactive Full-Bleed Hero Theater
+      () => RepaintBoundary(
+            child: ScrollPausedTicker(
+              child: _buildHeroTheater(theme, i18n, pal),
+            ),
+          ),
 
-          // ── Main Content Container ────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1140),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 36),
+      // 1: Live CountUp Telemetry Bar
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 36),
+              child: _buildMetricsBar(theme, i18n, pal),
+            ),
+          ),
 
-                    // ── 2. Live CountUp Telemetry Bar ───────────────────────
-                    _buildMetricsBar(theme, i18n, pal),
-
-                    const SizedBox(height: 68),
-
-                    // ── 3. ElectricBorder Interactive Command Theater ───────
-                    _SectionHeader(
-                      eyebrow: i18n.pick(
-                        'INTERACTIVE SANDBOX',
-                        '实时交互剧场',
-                      ),
-                      title: i18n.pick(
-                        'Every primitive, alive on stage.',
-                        '不只是静态截图，一切即刻可玩。',
-                      ),
-                      subtitle: i18n.pick(
-                        'Drag canvas cards, run DAG workflows, compose AI prompts, or switch real-time GPU fragment shaders — powered natively by Fake Bits.',
-                        '拖拽无限画布卡片、运行节点工作流、体验 AI 提示词工作台或实时切换原生 GPU 着色器——全部由 Fake Bits 组件直接驱动。',
-                      ),
-                      accentColor: pal.primary,
+      // 2: ElectricBorder Interactive Command Theater
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 68),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SectionHeader(
+                    eyebrow: i18n.pick(
+                      'INTERACTIVE SANDBOX',
+                      '实时交互剧场',
                     ),
-                    const SizedBox(height: 24),
-                    _GrandInteractiveStage(
-                      activeIndex: _stageIndex,
-                      onSelect: (i) => setState(() => _stageIndex = i),
-                      onOpenDoc: widget.onOpenDoc,
+                    title: i18n.pick(
+                      'Every primitive, alive on stage.',
+                      '不只是静态截图，一切即刻可玩。',
                     ),
-
-                    const SizedBox(height: 84),
-
-                    // ── 4. Live Bento Showcase: Icons + Micro-Physics ───────
-                    _SectionHeader(
-                      eyebrow: i18n.pick(
-                        'SIGNATURE BENTO',
-                        '核心能力矩阵',
-                      ),
-                      title: i18n.pick(
-                        'Animated dual-tone icons & tactile physics.',
-                        '双色动效图标与 120Hz 物理触感微交互。',
-                      ),
-                      subtitle: i18n.pick(
-                        'Hover any Lordicon-style vector icon or interact directly with spring switches, dials, and mechanical split-flaps below.',
-                        '悬停任意 Lordicon 风格双色矢量图标，或直接拨动下方的弹性开关、旋钮、机械翻牌与心跳按钮。',
-                      ),
-                      accentColor: pal.primary,
+                    subtitle: i18n.pick(
+                      'Drag canvas cards, run DAG workflows, compose AI prompts, or switch real-time GPU fragment shaders — powered natively by Fake Bits.',
+                      '拖拽无限画布卡片、运行节点工作流、体验 AI 提示词工作台或实时切换原生 GPU 着色器——全部由 Fake Bits 组件直接驱动。',
                     ),
-                    const SizedBox(height: 24),
-                    _buildIconsAndMicroBento(theme, i18n, pal),
+                    accentColor: pal.primary,
+                  ),
+                  const SizedBox(height: 24),
+                  _GrandInteractiveStage(
+                    activeIndex: _stageIndex,
+                    onSelect: (i) => setState(() => _stageIndex = i),
+                    onOpenDoc: widget.onOpenDoc,
+                  ),
+                ],
+              ),
+            ),
+          ),
 
-                    const SizedBox(height: 84),
-
-                    // ── 5. Spatial 3D & Optical Foil Cards Trio ─────────────
-                    _SectionHeader(
-                      eyebrow: i18n.pick(
-                        '3D & OPTICAL SHADERS',
-                        '3D 空间与光学镀膜卡片',
-                      ),
-                      title: i18n.pick(
-                        'Holographic foil, specular glare & cipher matrices.',
-                        '全息光箔、镜面高光与加密字符矩阵。',
-                      ),
-                      subtitle: i18n.pick(
-                        'Move your cursor across each card to feel 3D spring tilt, real-time GLSL diffraction, and radial cursor-masked typography.',
-                        '移动鼠标划过下方卡片，实时感受 GLSL 全息衍射光箔、Linear 镜面反光与光标追踪加密矩阵。',
-                      ),
-                      accentColor: pal.primary,
+      // 3: Live Bento Showcase: Icons + Micro-Physics
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 84),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SectionHeader(
+                    eyebrow: i18n.pick(
+                      'SIGNATURE BENTO',
+                      '核心能力矩阵',
                     ),
-                    const SizedBox(height: 24),
-                    _buildSpatialCardsRow(theme, i18n, pal),
-
-                    const SizedBox(height: 84),
-
-                    // ── 6. Infinite Moving Component Marquee ────────────────
-                    _SectionHeader(
-                      eyebrow: i18n.pick(
-                        'COMPONENT STREAM',
-                        '组件矩阵长廊',
-                      ),
-                      title: i18n.pick(
-                        '150+ ready-to-ship primitives.',
-                        '150+ 开箱即用的高质感交互原语。',
-                      ),
-                      subtitle: i18n.pick(
-                        'Hover to pause the stream, or click any card to jump directly into its live Customize playground.',
-                        '悬停即可暂停浏览，点击任意卡片直接进入实时调参文档页。',
-                      ),
-                      accentColor: pal.primary,
+                    title: i18n.pick(
+                      'Animated dual-tone icons & tactile physics.',
+                      '双色动效图标与 120Hz 物理触感微交互。',
                     ),
-                    const SizedBox(height: 20),
-                    _buildInfiniteMarquee(theme, i18n, pal),
+                    subtitle: i18n.pick(
+                      'Hover any Lordicon-style vector icon or interact directly with spring switches, dials, and mechanical split-flaps below.',
+                      '悬停任意 Lordicon 风格双色矢量图标，或直接拨动下方的弹性开关、旋钮、机械翻牌与心跳按钮。',
+                    ),
+                    accentColor: pal.primary,
+                  ),
+                  const SizedBox(height: 24),
+                  _buildIconsAndMicroBento(theme, i18n, pal),
+                ],
+              ),
+            ),
+          ),
 
-                    const SizedBox(height: 84),
+      // 4: Spatial 3D & Optical Foil Cards Trio
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 84),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SectionHeader(
+                    eyebrow: i18n.pick(
+                      '3D & OPTICAL SHADERS',
+                      '3D 空间与光学镀膜卡片',
+                    ),
+                    title: i18n.pick(
+                      'Holographic foil, specular glare & cipher matrices.',
+                      '全息光箔、镜面高光与加密字符矩阵。',
+                    ),
+                    subtitle: i18n.pick(
+                      'Move your cursor across each card to feel 3D spring tilt, real-time GLSL diffraction, and radial cursor-masked typography.',
+                      '移动鼠标划过下方卡片，实时感受 GLSL 全息衍射光箔、Linear 镜面反光与光标追踪加密矩阵。',
+                    ),
+                    accentColor: pal.primary,
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSpatialCardsRow(theme, i18n, pal),
+                ],
+              ),
+            ),
+          ),
 
-                    // ── 7. Category Index with SpotlightCard Tiles ──────────
-                    _buildCategoryIndex(theme, i18n, pal),
+      // 5: Infinite Moving Component Marquee
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 84),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SectionHeader(
+                    eyebrow: i18n.pick(
+                      'COMPONENT STREAM',
+                      '组件矩阵长廊',
+                    ),
+                    title: i18n.pick(
+                      '${widget.demos.length}+ ready-to-ship primitives.',
+                      '${widget.demos.length}+ 开箱即用的高质感交互原语。',
+                    ),
+                    subtitle: i18n.pick(
+                      'Hover to pause the stream, or click any card to jump directly into its live Customize playground.',
+                      '悬停即可暂停浏览，点击任意卡片直接进入实时调参文档页。',
+                    ),
+                    accentColor: pal.primary,
+                  ),
+                  const SizedBox(height: 20),
+                  _buildInfiniteMarquee(theme, i18n, pal),
+                ],
+              ),
+            ),
+          ),
 
-                    const SizedBox(height: 84),
+      // 6: Category Index with SpotlightCard Tiles
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 84),
+              child: _buildCategoryIndex(theme, i18n, pal),
+            ),
+          ),
 
-                    // ── 8. Dramatic Install & CTA Banner ────────────────────
-                    _buildBottomCtaBanner(theme, i18n, pal),
+      // 7: Dramatic Install & CTA Banner
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 84),
+              child: _buildBottomCtaBanner(theme, i18n, pal),
+            ),
+          ),
 
-                    const SizedBox(height: 56),
-
-                    // ── 9. Footer ───────────────────────────────────────────
-                    const BitsDivider(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 28),
-                      child: Row(
-                        children: [
-                          FakeBitsLogo(
-                            size: 24,
-                            accentStartColor: pal.primary,
-                            accentEndColor: pal.secondary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              i18n.footerTagline,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: theme.mutedForeground,
-                              ),
+      // 8: Footer
+      () => _wrapContentSection(
+            Padding(
+              padding: const EdgeInsets.only(top: 56),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const BitsDivider(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Row(
+                      children: [
+                        FakeBitsLogo(
+                          size: 24,
+                          accentStartColor: pal.primary,
+                          accentEndColor: pal.secondary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            i18n.footerTagline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: theme.mutedForeground,
                             ),
                           ),
-                          BitsButton(
-                            label: i18n.navComponents,
-                            size: BitsButtonSize.sm,
-                            variant: BitsButtonVariant.ghost,
-                            onPressed: widget.onOpenCatalog,
-                          ),
-                          const SizedBox(width: 4),
-                          BitsButton(
-                            label: i18n.navIcons,
-                            size: BitsButtonSize.sm,
-                            variant: BitsButtonVariant.ghost,
-                            onPressed: widget.onOpenIcons,
-                          ),
-                          const SizedBox(width: 4),
-                          BitsButton(
-                            label: i18n.isZh ? 'EN' : '中文',
-                            size: BitsButtonSize.sm,
-                            variant: BitsButtonVariant.ghost,
-                            onPressed: widget.onToggleLocale,
-                          ),
-                        ],
-                      ),
+                        ),
+                        BitsButton(
+                          label: i18n.navComponents,
+                          size: BitsButtonSize.sm,
+                          variant: BitsButtonVariant.ghost,
+                          onPressed: widget.onOpenCatalog,
+                        ),
+                        const SizedBox(width: 4),
+                        BitsButton(
+                          label: i18n.navIcons,
+                          size: BitsButtonSize.sm,
+                          variant: BitsButtonVariant.ghost,
+                          onPressed: widget.onOpenIcons,
+                        ),
+                        const SizedBox(width: 4),
+                        BitsButton(
+                          label: i18n.isZh ? 'EN' : '中文',
+                          size: BitsButtonSize.sm,
+                          variant: BitsButtonVariant.ghost,
+                          onPressed: widget.onToggleLocale,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
+            pauseOnScroll: false,
+          ),
+    ];
+
+    return ScrollPerfScope(
+      child: CustomScrollView(
+        slivers: [
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => sectionBuilders[index](),
+              childCount: sectionBuilders.length,
+              addAutomaticKeepAlives: false,
             ),
           ),
         ],
@@ -254,85 +343,74 @@ class _FakeBitsHomeViewState extends State<FakeBitsHomeView> {
         ),
         child: Stack(
           children: [
-            // Layer 1: Dark uses full GLSL Aurora; Light uses luminous prism wash
-            if (isDark)
+            // Layer 0: Instant zero-cost volumetric aurora + spotlight wash so
+            // Frame 0 renders rich visuals immediately with zero shader stall.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0.0, -0.82),
+                      radius: 1.32,
+                      colors: [
+                        pal.primary.withValues(alpha: isDark ? 0.28 : 0.22),
+                        pal.secondary.withValues(alpha: isDark ? 0.15 : 0.12),
+                        pal.tertiary.withValues(alpha: isDark ? 0.08 : 0.06),
+                        pal.heroBase.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Layer 1 (deferred 160ms): Live GPU Aurora Shader in Dark mode
+            if (isDark && _heroAmbientReady)
               Positioned.fill(
                 child: RepaintBoundary(
                   child: AuroraBackground(
                     backgroundColor: pal.heroBase,
                     colorStops: pal.auroraStops,
-                    amplitude: 1.25,
+                    amplitude: 1.2,
                     blend: 0.65,
-                    speed: 0.9,
+                    speed: 0.85,
                     height: 0.68,
                     brightness: 0.95,
                   ),
                 ),
-              )
-            else
+              ),
+
+            // Layer 2 (deferred 160ms): Curved Multi-Bezier Animated Beams
+            if (_heroAmbientReady)
               Positioned.fill(
                 child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0.0, -0.85),
-                        radius: 1.35,
-                        colors: [
-                          pal.primary.withValues(alpha: 0.22),
-                          pal.secondary.withValues(alpha: 0.12),
-                          pal.tertiary.withValues(alpha: 0.06),
-                          pal.heroBase.withValues(alpha: 0.0),
-                        ],
-                      ),
+                  child: RepaintBoundary(
+                    child: AceternityBackgroundBeams(
+                      beamCount: 10,
+                      speed: 0.9,
+                      trackOpacity: isDark ? 0.14 : 0.09,
+                      strokeWidth: 1.1,
+                      backgroundColor: Colors.transparent,
+                      beamColors: pal.beamColors,
                     ),
                   ),
                 ),
               ),
 
-            // Layer 2: Volumetric Dual-Beam Aceternity Spotlight
-            Positioned.fill(
-              child: IgnorePointer(
+            // Layer 3 (deferred 160ms): Lightweight Twinkling Starfield
+            if (_heroAmbientReady)
+              Positioned.fill(
                 child: RepaintBoundary(
-                  child: AceternitySpotlight(
-                    dualBeam: true,
-                    fillColor: pal.primary,
-                    secondaryColor: pal.secondary,
+                  child: SparklesCore(
+                    particleDensity: 24,
+                    minSize: 0.7,
+                    maxSize: 2.1,
+                    speed: 0.85,
+                    particleColor: pal.sparkleColor,
                     backgroundColor: Colors.transparent,
-                    intensity: isDark ? 0.34 : 0.15,
                   ),
                 ),
               ),
-            ),
-
-            // Layer 3: Curved Aceternity Multi-Bezier Animated Beams
-            Positioned.fill(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: AceternityBackgroundBeams(
-                    beamCount: 16,
-                    speed: 0.95,
-                    trackOpacity: isDark ? 0.15 : 0.10,
-                    strokeWidth: 1.15,
-                    backgroundColor: Colors.transparent,
-                    beamColors: pal.beamColors,
-                  ),
-                ),
-              ),
-            ),
-
-            // Layer 4: Drifting Twinkling Starfield with Hover Repulsion
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: SparklesCore(
-                  particleDensity: 46,
-                  minSize: 0.7,
-                  maxSize: 2.2,
-                  speed: 0.9,
-                  particleColor: pal.sparkleColor,
-                  backgroundColor: Colors.transparent,
-                ),
-              ),
-            ),
 
             // Layer 5: Edge blend into page background so transition is seamless
             Positioned.fill(

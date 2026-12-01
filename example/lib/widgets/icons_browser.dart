@@ -4,6 +4,7 @@ import 'package:fake_bits/fake_bits.dart';
 
 import '../l10n/site_i18n.dart';
 import '../theme/site_palette.dart';
+import 'scroll_perf_scope.dart';
 
 /// Lordicon-inspired interactive bilingual Animated Icon Library & Live
 /// Customizer Workspace for **Fake Bits**.
@@ -180,37 +181,40 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
     final icons = _filteredIcons;
 
     if (!splitLayout) {
-      return CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(theme, i18n),
-                  const SizedBox(height: 18),
-                  _buildFilterBar(theme, i18n),
-                  const SizedBox(height: 16),
-                  _buildCategoryRow(theme, i18n),
-                  const SizedBox(height: 20),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: theme.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: theme.border),
+      return ScrollPerfScope(
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(theme, i18n),
+                    const SizedBox(height: 18),
+                    _buildFilterBar(theme, i18n),
+                    const SizedBox(height: 16),
+                    _buildCategoryRow(theme, i18n),
+                    const SizedBox(height: 20),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: theme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: theme.border),
+                      ),
+                      child:
+                          _buildInspectorContent(theme, i18n, embedded: true),
                     ),
-                    child: _buildInspectorContent(theme, i18n, embedded: true),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 48),
-            sliver: _buildIconGridSliver(theme, i18n, icons),
-          ),
-        ],
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 48),
+              sliver: _buildIconGridSliver(theme, i18n, icons),
+            ),
+          ],
+        ),
       );
     }
 
@@ -219,30 +223,32 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
       children: [
         Expanded(
           child: RepaintBoundary(
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(32, 28, 28, 14),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildHeader(theme, i18n),
-                        const SizedBox(height: 20),
-                        _buildFilterBar(theme, i18n),
-                        const SizedBox(height: 14),
-                        _buildCategoryRow(theme, i18n),
-                        const SizedBox(height: 18),
-                        _buildResultsMeta(theme, i18n, icons.length),
-                      ],
+            child: ScrollPerfScope(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(32, 28, 28, 14),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildHeader(theme, i18n),
+                          const SizedBox(height: 20),
+                          _buildFilterBar(theme, i18n),
+                          const SizedBox(height: 14),
+                          _buildCategoryRow(theme, i18n),
+                          const SizedBox(height: 18),
+                          _buildResultsMeta(theme, i18n, icons.length),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(32, 0, 28, 64),
-                  sliver: _buildIconGridSliver(theme, i18n, icons),
-                ),
-              ],
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(32, 0, 28, 64),
+                    sliver: _buildIconGridSliver(theme, i18n, icons),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -516,23 +522,25 @@ class _FakeBitsIconsBrowserViewState extends State<FakeBitsIconsBrowserView> {
               final icon = icons[index];
               final selected = icon.id == _selected.id;
               return RepaintBoundary(
-                child: _IconGridTile(
-                  key: ValueKey('${icon.id}_$_replayAllSeed'),
-                  icon: icon,
-                  selected: selected,
-                  isZh: i18n.isZh,
-                  style: _style,
-                  stroke: _stroke,
-                  trigger:
-                      _replayAllSeed > 0 && _trigger == BitsIconTrigger.hover
-                          ? BitsIconTrigger.hover
-                          : _trigger,
-                  iconSize: _previewSize.clamp(24.0, 52.0),
-                  speed: _speed,
-                  primaryColor: _primaryOverride,
-                  secondaryColor: _secondaryColor,
-                  autoPlayOnce: _replayAllSeed > 0,
-                  onSelect: () => _selectIcon(icon),
+                child: ScrollPausedTicker(
+                  child: _IconGridTile(
+                    key: ValueKey('${icon.id}_$_replayAllSeed'),
+                    icon: icon,
+                    selected: selected,
+                    isZh: i18n.isZh,
+                    style: _style,
+                    stroke: _stroke,
+                    trigger:
+                        _replayAllSeed > 0 && _trigger == BitsIconTrigger.hover
+                            ? BitsIconTrigger.hover
+                            : _trigger,
+                    iconSize: _previewSize.clamp(24.0, 52.0),
+                    speed: _speed,
+                    primaryColor: _primaryOverride,
+                    secondaryColor: _secondaryColor,
+                    autoPlayOnce: _replayAllSeed > 0,
+                    onSelect: () => _selectIcon(icon),
+                  ),
                 ),
               );
             },

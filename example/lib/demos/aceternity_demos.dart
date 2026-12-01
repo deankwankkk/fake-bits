@@ -120,13 +120,17 @@ List<DemoSpec> buildAceternityDemos() => [
                             children: [
                               Icon(Icons.auto_awesome, color: Colors.white70, size: 15),
                               SizedBox(width: 6),
-                              Text(
-                                'SPATIAL LAYER · Z-AXIS',
-                                style: TextStyle(
-                                  fontFamily: 'Menlo',
-                                  fontSize: 10,
-                                  letterSpacing: 1.1,
-                                  color: Colors.white70,
+                              Flexible(
+                                child: Text(
+                                  'SPATIAL LAYER · Z-AXIS',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Menlo',
+                                    fontSize: 10,
+                                    letterSpacing: 1.1,
+                                    color: Colors.white70,
+                                  ),
                                 ),
                               ),
                             ],

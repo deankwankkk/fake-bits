@@ -1,13 +1,15 @@
-import 'package:flutter/material.dart';
 import 'package:fake_bits/fake_bits.dart';
+import 'package:flutter/material.dart';
 
 import '../demos/demo_entry.dart';
 import '../l10n/site_i18n.dart';
 import '../theme/site_palette.dart';
+import 'catalog_visual_preview.dart';
 
-/// Browse-All Components visual directory (inspired by ui.aceternity.com/components
-/// and reactbits.dev/get-started/index) with category filter pills, live search,
-/// and interactive Customize indicators.
+/// Browse-All Components visual showcase gallery (inspired by
+/// ui.aceternity.com/components and reactbits.dev) with live visual thumbnail
+/// previews, lazy `SliverGrid` virtualization, category filter pills, live
+/// search, and interactive Customize indicators.
 class AllComponentsCatalogView extends StatefulWidget {
   const AllComponentsCatalogView({
     super.key,
@@ -24,15 +26,24 @@ class AllComponentsCatalogView extends StatefulWidget {
 }
 
 class _AllComponentsCatalogViewState extends State<AllComponentsCatalogView> {
+  final TextEditingController _searchCtrl = TextEditingController();
   DemoCategory? _selectedCategory;
   bool _onlyLiveCustomize = false;
   String _query = '';
 
   @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
     final i18n = SiteI18n.of(context);
+    final pal = SiteAccentPalette.of(theme);
     final q = _query.trim().toLowerCase();
+
     final filtered = widget.demos.where((d) {
       if (_selectedCategory != null && d.category != _selectedCategory) {
         return false;
@@ -48,161 +59,251 @@ class _AllComponentsCatalogViewState extends State<AllComponentsCatalogView> {
     }).toList();
 
     final liveCount = widget.demos.where((d) => d.controls.isNotEmpty).length;
-    final pal = SiteAccentPalette.of(theme);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1180),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SiteAtmosphericBanner(
-                eyebrow: i18n.pick(
-                  '${widget.demos.length} INTERACTIVE PRIMITIVES · $liveCount LIVE PLAYGROUNDS',
-                  '${widget.demos.length} 个交互组件 · $liveCount 个实时调参实验室',
-                ),
-                eyebrowIcon: BitsIcons.grid,
-                title: i18n.allComponentsTitle,
-                subtitle: i18n.allComponentsSubtitle(
-                  widget.demos.length,
-                  liveCount,
-                ),
-                trailing: SizedBox(
-                  width: 268,
-                  child: Container(
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 11),
-                    decoration: BoxDecoration(
-                      color: pal.badgeSurface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: pal.primary.withValues(alpha: 0.35),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        final horizontalPad = maxW > 1244 ? (maxW - 1180) / 2 : 28.0;
+        final contentW = maxW - horizontalPad * 2;
+        final cols = contentW >= 960
+            ? 3
+            : contentW >= 620
+                ? 2
+                : 1;
+        const spacing = 18.0;
+        final cardW = (contentW - spacing * (cols - 1)) / cols;
+        // 158px live visual preview + ~118px metadata footer
+        final aspectRatio = (cardW / 276.0).clamp(0.85, 1.85);
+
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                28,
+                horizontalPad,
+                20,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SiteAtmosphericBanner(
+                      eyebrow: i18n.pick(
+                        '${widget.demos.length} LIVE VISUAL PREVIEWS · $liveCount PLAYGROUNDS',
+                        '${widget.demos.length} 个可视化组件预览 · $liveCount 个实时调参实验室',
+                      ),
+                      eyebrowIcon: BitsIcons.grid,
+                      title: i18n.allComponentsTitle,
+                      subtitle: i18n.allComponentsSubtitle(
+                        widget.demos.length,
+                        liveCount,
+                      ),
+                      trailing: SizedBox(
+                        width: 268,
+                        child: Container(
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 11),
+                          decoration: BoxDecoration(
+                            color: pal.badgeSurface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: pal.primary.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.search_rounded,
+                                size: 15,
+                                color: pal.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: _searchCtrl,
+                                  onChanged: (v) =>
+                                      setState(() => _query = v),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: theme.foreground,
+                                  ),
+                                  decoration: InputDecoration(
+                                    isCollapsed: true,
+                                    border: InputBorder.none,
+                                    hintText: i18n.filterComponentsHint(
+                                      widget.demos.length,
+                                    ),
+                                    hintStyle: TextStyle(
+                                      fontSize: 13,
+                                      color: theme.mutedForeground
+                                          .withValues(alpha: 0.75),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (_query.isNotEmpty)
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _query = '');
+                                    },
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 14,
+                                      color: theme.mutedForeground,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    child: Row(
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Icon(
-                          Icons.search_rounded,
-                          size: 15,
-                          color: pal.primary,
+                        _FilterChip(
+                          label: i18n.filterAll(widget.demos.length),
+                          selected:
+                              _selectedCategory == null && !_onlyLiveCustomize,
+                          accentColor: pal.primary,
+                          onTap: () => setState(() {
+                            _selectedCategory = null;
+                            _onlyLiveCustomize = false;
+                          }),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            onChanged: (v) => setState(() => _query = v),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: theme.foreground,
+                        _FilterChip(
+                          label: i18n.filterLive(liveCount),
+                          selected: _onlyLiveCustomize,
+                          accentColor: pal.primary,
+                          onTap: () => setState(
+                            () => _onlyLiveCustomize = !_onlyLiveCustomize,
+                          ),
+                        ),
+                        for (final cat in DemoCategory.values)
+                          _FilterChip(
+                            label:
+                                '${i18n.categoryLabel(cat)} (${widget.demos.where((d) => d.category == cat).length})',
+                            selected: _selectedCategory == cat,
+                            accentColor: pal.primary,
+                            onTap: () => setState(
+                              () => _selectedCategory =
+                                  _selectedCategory == cat ? null : cat,
                             ),
-                            decoration: InputDecoration(
-                              isCollapsed: true,
-                              border: InputBorder.none,
-                              hintText: i18n.filterComponentsHint(
-                                widget.demos.length,
-                              ),
-                              hintStyle: TextStyle(
-                                fontSize: 13,
-                                color: theme.mutedForeground
-                                    .withValues(alpha: 0.75),
-                              ),
-                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      i18n.pick(
+                        'Showing ${filtered.length} components · Click any visual card to inspect & customize',
+                        '当前展示 ${filtered.length} 个可视化组件 · 点击任意卡片进入实时调参与代码页',
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            if (filtered.isEmpty)
+              SliverPadding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: horizontalPad,
+                  vertical: 40,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BitsIcon(
+                          BitsIcons.search,
+                          size: 40,
+                          secondaryColor: pal.primary,
+                          trigger: BitsIconTrigger.loop,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          i18n.pick('No matching components', '未找到匹配的组件'),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: theme.foreground,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _CatalogFilterPill(
-                    label: i18n.filterAll(widget.demos.length),
-                    selected: _selectedCategory == null,
-                    onTap: () => setState(() => _selectedCategory = null),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPad,
+                  0,
+                  horizontalPad,
+                  56,
+                ),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: spacing,
+                    crossAxisSpacing: spacing,
+                    childAspectRatio: aspectRatio,
                   ),
-                  for (final cat in DemoCategory.values)
-                    _CatalogFilterPill(
-                      label:
-                          '${i18n.categoryLabel(cat)} (${widget.demos.where((e) => e.category == cat).length})',
-                      selected: _selectedCategory == cat,
-                      onTap: () => setState(() => _selectedCategory = cat),
-                    ),
-                  _CatalogFilterPill(
-                    label: i18n.filterLive(liveCount),
-                    selected: _onlyLiveCustomize,
-                    accent: true,
-                    onTap: () => setState(
-                      () => _onlyLiveCustomize = !_onlyLiveCustomize,
-                    ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final d = filtered[index];
+                      return _CatalogVisualCard(
+                        key: ValueKey('cat_card_${d.id}'),
+                        demo: d,
+                        onTap: () => widget.onSelectDemo(d.id),
+                      );
+                    },
+                    childCount: filtered.length,
                   ),
-                ],
+                ),
               ),
-              const SizedBox(height: 24),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final cols = constraints.maxWidth >= 980
-                      ? 3
-                      : (constraints.maxWidth >= 620 ? 2 : 1);
-                  const gap = 16.0;
-                  final cardW =
-                      (constraints.maxWidth - gap * (cols - 1)) / cols;
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final d in filtered)
-                        SizedBox(
-                          width: cardW,
-                          child: _CatalogCard(
-                            demo: d,
-                            onTap: () => widget.onSelectDemo(d.id),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
+          ],
+        );
+      },
     );
   }
 }
 
-class _CatalogFilterPill extends StatefulWidget {
-  const _CatalogFilterPill({
+class _FilterChip extends StatefulWidget {
+  const _FilterChip({
     required this.label,
     required this.selected,
+    required this.accentColor,
     required this.onTap,
-    this.accent = false,
   });
 
   final String label;
   final bool selected;
+  final Color accentColor;
   final VoidCallback onTap;
-  final bool accent;
 
   @override
-  State<_CatalogFilterPill> createState() => _CatalogFilterPillState();
+  State<_FilterChip> createState() => _FilterChipState();
 }
 
-class _CatalogFilterPillState extends State<_CatalogFilterPill> {
+class _FilterChipState extends State<_FilterChip> {
   bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
-    final activeBg = widget.accent ? theme.primary : theme.foreground;
-    final activeFg =
-        widget.accent ? theme.primaryForeground : theme.background;
-
+    final activeBg = widget.accentColor;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -213,10 +314,16 @@ class _CatalogFilterPillState extends State<_CatalogFilterPill> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
-            color: widget.selected ? activeBg : Colors.transparent,
+            color: widget.selected
+                ? activeBg.withValues(alpha: theme.isDark ? 0.22 : 0.14)
+                : activeBg.withValues(alpha: 0.0),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: widget.selected || _hovered ? activeBg : theme.border,
+              color: widget.selected
+                  ? activeBg
+                  : _hovered
+                      ? activeBg.withValues(alpha: 0.55)
+                      : theme.border,
             ),
           ),
           child: Text(
@@ -225,8 +332,10 @@ class _CatalogFilterPillState extends State<_CatalogFilterPill> {
               fontSize: 11.5,
               fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
               color: widget.selected
-                  ? activeFg
-                  : (_hovered ? theme.foreground : theme.mutedForeground),
+                  ? (theme.isDark ? Colors.white : activeBg)
+                  : _hovered
+                      ? theme.foreground
+                      : theme.mutedForeground,
             ),
           ),
         ),
@@ -235,8 +344,9 @@ class _CatalogFilterPillState extends State<_CatalogFilterPill> {
   }
 }
 
-class _CatalogCard extends StatefulWidget {
-  const _CatalogCard({
+class _CatalogVisualCard extends StatefulWidget {
+  const _CatalogVisualCard({
+    super.key,
     required this.demo,
     required this.onTap,
   });
@@ -245,117 +355,152 @@ class _CatalogCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_CatalogCard> createState() => _CatalogCardState();
+  State<_CatalogVisualCard> createState() => _CatalogVisualCardState();
 }
 
-class _CatalogCardState extends State<_CatalogCard> {
+class _CatalogVisualCardState extends State<_CatalogVisualCard> {
+  bool _hovered = false;
+
   @override
   Widget build(BuildContext context) {
     final theme = BitsTheme.of(context);
     final i18n = SiteI18n.of(context);
     final pal = SiteAccentPalette.of(theme);
     final d = widget.demo;
-    return SpotlightCard(
-      padding: const EdgeInsets.all(18),
-      borderRadius: BorderRadius.circular(theme.radiusLg),
-      backgroundColor: theme.surface,
-      borderColor: theme.border,
-      spotlightColor: pal.primary,
-      spotlightOpacity: pal.isDark ? 0.18 : 0.11,
-      borderGlowOpacity: 0.65,
-      onTap: widget.onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  i18n.categoryLabel(d.category),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Menlo',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.9,
-                    color: pal.primary,
-                  ),
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: SpotlightCard(
+        padding: EdgeInsets.zero,
+        borderRadius: BorderRadius.circular(18),
+        backgroundColor: theme.surface,
+        borderColor: theme.border,
+        spotlightColor: pal.primary,
+        spotlightOpacity: pal.isDark ? 0.18 : 0.11,
+        borderGlowOpacity: 0.72,
+        onTap: widget.onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Top Visual Preview Window
+            Expanded(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(17),
                 ),
-              ),
-              const SizedBox(width: 8),
-              if (d.controls.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: pal.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: pal.primary.withValues(alpha: 0.4),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AnimatedScale(
+                      scale: _hovered ? 1.035 : 1.0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: CatalogVisualPreview(
+                        demo: d,
+                        palette: pal,
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    i18n.liveBadge(d.controls.length),
-                    style: TextStyle(
-                      fontFamily: 'Menlo',
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: pal.primary,
+                    // Subtle bottom divider hairline between preview & caption
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Container(height: 1, color: theme.border),
                     ),
-                  ),
-                )
-              else
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: BitsBadge(
-                          label: d.badge,
-                          variant: BitsBadgeVariant.outline,
+                    // Top-right floating LIVE / Badge pill
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7.5,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pal.badgeSurface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: d.controls.isNotEmpty
+                                ? pal.primary.withValues(alpha: 0.55)
+                                : theme.border,
+                          ),
+                        ),
+                        child: Text(
+                          d.controls.isNotEmpty
+                              ? i18n.liveBadge(d.controls.length)
+                              : d.badge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Menlo',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: d.controls.isNotEmpty
+                                ? pal.primary
+                                : theme.foreground,
+                          ),
                         ),
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      d.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.3,
-                        color: theme.foreground,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.arrow_outward_rounded,
-                    size: 15,
-                    color: pal.primary,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                i18n.demoSubtitle(d),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.45,
-                  color: theme.mutedForeground,
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+
+            // Compact Metadata Footer
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          d.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: theme.foreground,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      AnimatedSlide(
+                        offset: _hovered
+                            ? const Offset(0.12, -0.12)
+                            : Offset.zero,
+                        duration: const Duration(milliseconds: 160),
+                        child: Icon(
+                          Icons.arrow_outward_rounded,
+                          size: 15,
+                          color: _hovered ? pal.primary : theme.mutedForeground,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    i18n.demoSubtitle(d),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: theme.mutedForeground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fake_bits_gallery/main.dart';
+import 'package:fake_bits_gallery/widgets/catalog_visual_preview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -65,11 +66,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Split Text'), findsWidgets);
 
-    // Open All Components visual catalog in ZH
+    // Open All Components visual catalog in ZH (lazy SliverGrid with live previews)
     await tester.tap(find.text('组件库'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('全部组件'), findsOneWidget);
-    expect(find.text('Background Beams (Curved)'), findsOneWidget);
+    expect(find.text('Lanyard Card'), findsWidgets);
+    expect(find.text('Slosh Gauge'), findsWidgets);
+    expect(find.byType(CatalogVisualPreview), findsWidgets);
 
     // Toggle language 中 -> EN live and verify UI flips to English
     await tester.tap(find.text('EN'));
